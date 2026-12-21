@@ -169,7 +169,7 @@ function buildDomain(t, mod) {
     d = { name: domName(t), variant: 'normal', boss: b.boss, xp: Math.round(D.xp * T.xpMul), steps: b.steps, run: null, done: false };
   }
   d.type = t; d.tier = tier; d.mod = mod || null; d.start = Date.now(); d.cost = domCost(t);
-  if (mod === 'haste') d.deadline = Date.now() + 45 * 60e3;
+  if (mod === 'haste' || heatOn('haste')) d.deadline = Date.now() + 45 * 60e3;
   if (T.strict) d.deadline = Date.now() + T.strict * 60e3;
   if (T.reveal || mod === 'fog') d.reveal = true;
   return d;
@@ -344,6 +344,9 @@ function viewPortal() {
           <button class="btn block small" data-domenter="${t}" ${bl ? 'disabled' : ''}>${bl || `Entrar · ${domCost(t)} llave${domCost(t) > 1 ? 's' : ''}`}</button></div>` : ''}
       </div>`;
     }).join('')}
+    <div class="dom-row raid-row"><div class="dom-head" style="cursor:default"><span class="dom-ico">${TT('🐜', '🏔️')}</span><span class="info"><b>${raidName()}</b> <span class="tag">4 días</span>
+      <div class="desc">🗝️🗝️🗝️ · Nivel 45 · una fase por día, 4 días seguidos. Recompensa: 1.500 XP, 2 Piedras, 2 Elixires y un punto de talento.</div></span></div>
+      <div class="dom-body"><button class="btn block small" id="raidStart" ${raidBlocked() ? 'disabled' : ''}>${raidBlocked() || 'Empezar incursión · 3 llaves'}</button></div></div>
     ${hidden ? `<p class="muted center" style="font-size:13px;margin:8px 0 0">${hidden} mazmorra${hidden > 1 ? 's' : ''} secreta${hidden > 1 ? 's' : ''} sin descubrir.</p>` : ''}
     ${S.dom.best.abyss ? `<p class="muted center" style="font-size:13px;margin:4px 0 0">Récord en ${domName('abyss')}: oleada ${S.dom.best.abyss}</p>` : ''}
   </div>`);

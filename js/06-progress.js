@@ -9,7 +9,7 @@ function weekIndex() {
 }
 const isDeload = () => S.deload !== false && !!S.profile && weekIndex() % 6 === 5;
 const tgt = (k) => {
-  const m = (gmOn() ? 1.5 : 1) * (isDeload() ? 0.7 : 1);
+  const m = (gmOn() ? 1.5 : 1) * (isDeload() ? 0.7 : 1) * (typeof canonMult === 'function' ? canonMult(k) : 1) * (typeof heatOn === 'function' && heatOn('targets') ? 1.25 : 1);
   if (m === 1) return S.targets[k];
   return k === 'run' ? Math.max(0.5, Math.round(S.targets[k] * m * 2) / 2) : Math.max(5, Math.round((S.targets[k] * m) / 5) * 5);
 };
@@ -185,7 +185,8 @@ function viewProgress() {
     <div class="label" style="margin-top:12px">Peso (kg)</div>${lineChart(weights, { goal: S.profile ? +S.profile.answers.goalWeight : null })}
     ${testCharts || '<p class="muted" style="font-size:14px;margin-top:12px">Hacé las pruebas de fuerza más de una vez para ver cómo mejoran tus récords.</p>'}
     <hr><div class="label">Entrenamiento acumulado</div>
-    ${S.theme === 'varka' && S.aka && S.aka.mins ? `<div class="label" style="margin-top:12px">Horas de estudio por semana</div>${studyWeeksChart()}` : ''}
+    ${S.aka && S.aka.mins ? `<div class="label" style="margin-top:12px">Horas de estudio por semana</div>${studyWeeksChart()}` : ''}
+    <div class="label" style="margin-top:12px">Atributos por semana</div>${statsChart()}
     ${REAL_GAINS.filter((g) => !g[5] || S.theme === 'varka').map(([id, stat, label, fn, every]) => {
       const v = fn(t), next = (Math.floor(v / every) + 1) * every;
       return `<div class="row" style="padding:3px 0;font-size:15px"><span>${label}: <b>${(Math.round(v * 10) / 10).toLocaleString('es')}</b></span>

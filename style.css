@@ -335,3 +335,16 @@ body.varka .dom-ico { border-radius: 50%; }
 body.varka .aura.aura_cyan { color: #c8fff1; text-shadow: 0 0 10px #4fd1b4; }
 body.varka .aura.aura_violet { color: #e5c9ff; text-shadow: 0 0 10px #a35cff; }
 body.varka .aura.aura_crimson { color: #ffcfa8; text-shadow: 0 0 10px #ff6a2b; }
+
+/* ================= ASCENSION v3 · endgame ================= */
+.tree-map { height: 470px; }
+.tree-map.spec { height: 420px; }
+.monarch-win { border-color: var(--gold); box-shadow: 0 0 14px rgba(255, 211, 107, .35), inset 0 0 22px rgba(255, 211, 107, .08); }
+.raid-win { border-color: var(--purple); box-shadow: 0 0 16px rgba(180, 140, 255, .45), inset 0 0 22px rgba(180, 140, 255, .1); }
+body.varka .raid-win { border-color: #e8c46a; }
+.spec-win { border-color: var(--purple); }
+.heat-win { border-color: #ff7a3d; box-shadow: 0 0 14px rgba(255, 122, 61, .35), inset 0 0 22px rgba(255, 122, 61, .08); }
+.chapter { padding: 6px 0; border-bottom: 1px dashed rgba(63,182,255,.25); }
+.chapter summary { cursor: pointer; }
+.aura.aura_ascended { color: #ffffff; text-shadow: 0 0 6px #8be9ff, 0 0 14px #b48cff, 0 0 24px #ffd36b; }
+body.varka .aura.aura_ascended { text-shadow: 0 0 6px #a8f5e2, 0 0 14px #e8c46a, 0 0 24px #ffffff; }

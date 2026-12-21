@@ -11,7 +11,7 @@
 // a fictional power that exists inside the game and nowhere else.
 
 // Totals already tracked elsewhere, used by awakening conditions.
-const tStat = (k) => S.stats[k] || 0;
+const tStat = (k) => (k === 'spec' ? S.level : S.stats[k] || 0);
 const routinesOf = (stat) => S.routineLog.filter((r) => { const R = ALL_ROUTINES()[r.id]; return R && R.stat === stat; }).length;
 const restRoutines = () => S.routineLog.filter((r) => isRestRoutine(r.id)).length;
 const journalCount = () => Object.values(S.journal || {}).filter((j) => j.text).length;
@@ -218,9 +218,51 @@ const TREE = [
     fx: { slots: 1, 'season:all': 0.1 }, mx: ['daily', 'boss'],
     aw: () => [['Ramas con su definitiva desbloqueada', ['strU', 'vitU', 'agiU', 'intU', 'perU'].filter((x) => S.tree.nodes[x]).length, 2]] },
 ];
+// Tier 5 · Transcendence: attribute 75, the branch ultimate and mastery IV in it and in tier 4.
+const transAw = (u, t4) => () => [[`Maestría de la definitiva`, mxLvl(u), 4], [`Maestría del nivel 4`, mxLvl(t4), 4]];
+TREE.push(
+  { id: 'strT', stat: 'str', slot: 't5', kind: 'ultimate', real: true, cost: 5, req: 75, pre: ['strU'], name: ['Fuerza Absoluta', 'Fuerza del Lobo del Norte'],
+    desc: 'Trascendencia. Todo tu daño al jefe semanal y al Monarca del mes +20%, y la STR real sube con un 10% menos de volumen.', fx: { 'boss:all': 0.2, 'real:push': 0.1, 'real:squat': 0.1 }, mx: ['daily', 'routine:str', 'boss'], aw: transAw('strU', 'str4') },
+  { id: 'vitT', stat: 'vit', slot: 't5', kind: 'ultimate', real: true, cost: 5, req: 75, pre: ['vitU'], name: ['Regeneración Eterna', 'Aliento de Barbatos'],
+    desc: 'Trascendencia. HP máximo +200, la fatiga baja un 30% más rápido y +2 días de pausa por mes.', fx: { hpMax: 200, fatDecay: 0.3, pauseDays: 2 }, mx: ['recovery', 'daily'], aw: transAw('vitU', 'vit4') },
+  { id: 'agiT', stat: 'agi', slot: 't5', kind: 'ultimate', real: true, cost: 5, req: 75, pre: ['agiU'], name: ['Velocidad del Monarca', 'Vendaval Eterno'],
+    desc: 'Trascendencia. Una mazmorra más por día y las emergencias duran 1 h más.', fx: { domainClears: 1, emergencyHours: 1 }, mx: ['dungeon', 'emergency'], aw: transAw('agiU', 'agi4') },
+  { id: 'intT', stat: 'int', slot: 't5', kind: 'ultimate', real: true, cost: 5, req: 75, pre: ['intU'], name: ['Omnisciencia', 'Sabiduría de Irminsul'],
+    desc: 'Trascendencia. +1 recomendación, +2 observaciones del Análisis y toda la maestría un 25% más rápida.', fx: { engineSlots: 1, aiDepth: 2, 'mastery:all': 0.25 }, mx: ['study', 'goal', 'journal'], aw: transAw('intU', 'int4') },
+  { id: 'perT', stat: 'per', slot: 't5', kind: 'ultimate', real: true, cost: 5, req: 75, pre: ['perU'], name: ['Visión Absoluta', 'Ojo de los Siete'],
+    desc: 'Trascendencia. Eventos +15%, tienda 10% más barata y mejores cajas.', fx: { eventRate: 0.15, shopDisc: 0.1, boxLuck: 1 }, mx: ['emergency', 'test:per', 'dungeon'], aw: transAw('perU', 'per4') },
+  // Specialization trees (second class change, level 70). `req` is the player level.
+  { id: 'mon1', stat: 'spec', spec: 'monarch', slot: 't1', kind: 'passive', real: false, cost: 2, req: 70, name: ['Dominio del Ejército', 'Mando de la Orden'],
+    desc: 'Los puestos del ejército rinden un 50% más (se suma a la especialización).', fx: { armyX: 0.5 }, mx: ['daily', 'boss'], aw: () => [['Unidades en puestos', Object.keys(armyPosts()).length, 2]] },
+  { id: 'mon2', stat: 'spec', spec: 'monarch', slot: 't2', kind: 'passive', real: false, cost: 3, req: 75, pre: ['mon1'], name: ['Legión Eterna', 'Legión de Favonius'],
+    desc: 'El jefe semanal empieza otro 10% más débil.', fx: { bossWeak: 0.1 }, mx: ['boss'], aw: () => [['Unidades de rango General', armyList().filter((s) => s.rank >= 3).length, 1]] },
+  { id: 'mon3', stat: 'spec', spec: 'monarch', slot: 'act', kind: 'active', real: false, cost: 3, req: 80, pre: ['mon2'], name: ['¡Levántate!', '¡Por Mondstadt!'],
+    desc: 'Activa · 60 MP · cada 3 días. Tu ejército completa un paso de la mazmorra o incursión abierta.', mp: 60, cdDays: 3, act: 'arise', mx: ['active', 'dungeon'], aw: () => [['Mazmorras despejadas', S.dungeons, 40]] },
+  { id: 'mon4', stat: 'spec', spec: 'monarch', slot: 'u', kind: 'ultimate', real: false, cost: 5, req: 90, pre: ['mon3'], name: ['Monarca Absoluto', 'Gran Maestro Absoluto'],
+    desc: 'Una segunda protección de racha por mes y todo tu daño a jefes +15%.', fx: { guard2: 1, 'boss:all': 0.15 }, mx: ['boss', 'daily'], aw: () => [['Monarcas del mes derrotados', S.monarchKills || 0, 2]] },
+  { id: 'asn1', stat: 'spec', spec: 'assassin', slot: 't1', kind: 'passive', real: true, cost: 2, req: 70, name: ['Pasos Silenciosos', 'Paso del Explorador Veloz'],
+    desc: 'Emergencias con 1 h más y +25% de XP en ellas.', fx: { emergencyHours: 1, 'xp:emergency': 0.25 }, mx: ['emergency'], aw: () => [['Emergencias superadas', S.emergencies || 0, 15]] },
+  { id: 'asn2', stat: 'spec', spec: 'assassin', slot: 't2', kind: 'passive', real: true, cost: 3, req: 75, pre: ['asn1'], name: ['Golpe Crítico', 'Flecha Certera'],
+    desc: 'Las mazmorras hacen +30% de daño al jefe y los eventos aparecen un 10% más.', fx: { 'boss:dungeon': 0.3, eventRate: 0.1 }, mx: ['dungeon', 'emergency'], aw: () => [['Mazmorras despejadas', S.dungeons, 40]] },
+  { id: 'asn3', stat: 'spec', spec: 'assassin', slot: 'act', kind: 'active', real: false, cost: 3, req: 80, pre: ['asn2'], name: ['Asesinato', 'Disparo del Halcón'],
+    desc: 'Activa · 50 MP · cada 4 días. Si hoy superaste una emergencia o una mazmorra, el jefe semanal recibe 250 de daño.', mp: 50, cdDays: 4, act: 'assassinate', mx: ['active', 'emergency'], aw: () => [['Récords personales', S.prs || 0, 12]] },
+  { id: 'asn4', stat: 'spec', spec: 'assassin', slot: 'u', kind: 'ultimate', real: false, cost: 5, req: 90, pre: ['asn3'], name: ['Sombra Fugaz', 'Viento sin Forma'],
+    desc: 'Una mazmorra más por día, cuestan 1 llave menos (las de 2+) y elegís su condición especial.', fx: { domainClears: 1, keyCost: 1, domainPick: 1 }, mx: ['dungeon'], aw: () => [['Tipos de mazmorra despejados', Object.keys(S.dom.types || {}).length, 10]] },
+  { id: 'tnk1', stat: 'spec', spec: 'tank', slot: 't1', kind: 'passive', real: true, cost: 2, req: 70, name: ['Piel de Hierro', 'Armadura de la Catedral'],
+    desc: 'HP máximo +100.', fx: { hpMax: 100 }, mx: ['daily', 'routine:vit'], aw: () => [['Récord de plancha (s)', testBest('plank') || 0, 120]] },
+  { id: 'tnk2', stat: 'spec', spec: 'tank', slot: 't2', kind: 'passive', real: true, cost: 3, req: 75, pre: ['tnk1'], name: ['Inquebrantable', 'Muralla Viviente'],
+    desc: 'Los castigos duran un 25% menos y quitan un 30% menos de HP.', fx: { penaltyHours: 0.25, penaltyHP: 0.3 }, mx: ['daily', 'recovery'], aw: () => [['Mejor racha', S.bestStreak, 90]] },
+  { id: 'tnk3', stat: 'spec', spec: 'tank', slot: 'act', kind: 'active', real: true, cost: 3, req: 80, pre: ['tnk2'], name: ['Provocación', 'Juramento del Escudo'],
+    desc: 'Activa · 40 MP · cada 4 días. HP completo y la fatiga baja a la mitad.', mp: 40, cdDays: 4, act: 'taunt', mx: ['active', 'recovery'], aw: () => [['Rutinas de recuperación', restRoutines(), 30]] },
+  { id: 'tnk4', stat: 'spec', spec: 'tank', slot: 'u', kind: 'ultimate', real: false, cost: 5, req: 90, pre: ['tnk3'], name: ['Bastión', 'Bastión de Mondstadt'],
+    desc: 'El entrenamiento sube un 30% menos de fatiga, la recuperación rinde un 50% más y una segunda protección de racha por mes.', fx: { fatGain: 0.3, restRoutine: 0.5, guard2: 1 }, mx: ['recovery', 'daily'], aw: () => [['Misiones diarias completadas', S.totalDaily, 400]] },
+);
 const NODE = Object.fromEntries(TREE.map((n) => [n.id, n]));
-const TREE_POS = { t1: [50, 7], t2: [50, 26], a: [17, 46], act: [50, 46], b: [83, 46], t4: [50, 66], u: [50, 85] };
-const MASTERY_STEPS = [0, 12, 35, 80, 160];
+const TREE_POS = { t1: [50, 6], t2: [50, 21], a: [17, 37], act: [50, 37], b: [83, 37], t4: [50, 53], u: [50, 69], t5: [50, 86] };
+const MASTERY_STEPS = [0, 12, 35, 80, 160, 400]; // level VI = Ascended
+const MX_LABEL = ['I', 'II', 'III', 'IV', 'V', '✦'];
+const mxLabel = (id) => MX_LABEL[mxLvl(id) - 1];
+const MX_MAX = 6;
 
 const nodeName = (n) => n.name[S.theme === 'varka' ? 1 : 0];
 const hasNode = (id) => !!(S.tree && S.tree.nodes[id]);
@@ -257,6 +299,8 @@ const TITLE_FX = {
   shadowlord: { bossShadow: 1 },
   mentor: { wreqRerolls: 1 },
   scholar: { 'mastery:int': 0.5, credits: 0.2 },
+  raider: { monarchDmg: 0.1 },
+  kingslayer: { monarchDmg: 0.2 },
 };
 
 // Sum of an effect from unlocked passive nodes (scaled by mastery) and the equipped title.
@@ -265,6 +309,7 @@ function fx(key) {
   if (S.tree) for (const id in S.tree.nodes) { const n = NODE[id]; if (n && n.fx && n.fx[key]) v += n.fx[key] * (typeof n.fx[key] === 'number' && n.fx[key] < 1 ? mxScale(id) : 1); }
   const t = S.title && TITLE_FX[S.title];
   if (t && t[key]) v += t[key];
+  if (typeof extraFx === 'function') v += extraFx(key);
   return v;
 }
 // Flag-like effects (no scaling): true when any source grants it.
@@ -275,13 +320,14 @@ const fxOn = (key) => fx(key) > 0;
 const achTiers = () => Object.values(S.ach || {}).reduce((a, n) => a + n, 0);
 // Derived from permanent progress, so older saves get their points at once and
 // nothing can be counted twice.
-const tpEarned = () => Math.floor(S.level / 3) + Math.floor(achTiers() / 3) + cons() + Math.floor((S.bossKills || 0) / 3) + (S.tree.bonus || 0);
+const tpEarned = () => Math.floor(Math.min(S.level, 100) / 3) + Math.max(0, S.level - 100) + Math.floor(achTiers() / 3) + cons() + Math.floor((S.bossKills || 0) / 3) + (S.tree.bonus || 0);
 const tpSpent = () => Object.keys(S.tree.nodes).reduce((a, id) => a + (NODE[id] ? NODE[id].cost : 0), 0);
 const tpFree = () => Math.max(0, tpEarned() - tpSpent());
 
 /* ---------- unlocking ---------- */
 
 function nodeVisible(n) {
+  if (n.spec) return S.spec === n.spec;
   if (!n.syn) return true;
   return n.syn.every((k) => tStat(k) >= n.synReq) || hasNode(n.id);
 }
@@ -291,7 +337,7 @@ function preOk(n) {
   return true;
 }
 const exclTaken = (n) => n.excl && TREE.some((x) => x.excl === n.excl && x.id !== n.id && hasNode(x.id));
-const statOk = (n) => (n.syn ? n.syn.every((k) => tStat(k) >= n.synReq) : tStat(n.stat) >= n.req);
+const statOk = (n) => (n.syn ? n.syn.every((k) => tStat(k) >= n.synReq) : n.spec ? S.spec === n.spec && S.level >= n.req : tStat(n.stat) >= n.req);
 const awParts = (n) => { try { return n.aw(); } catch (e) { return [['—', 0, 1]]; } };
 const countersOk = (n) => awParts(n).every(([, have, need]) => have >= need);
 const trialWon = (n) => !n.trial || !!S.tree.aw[n.id + ':trial'];
@@ -350,11 +396,11 @@ function addMastery(id, pts) {
   const before = mxLvl(id);
   S.tree.mx[id] = Math.round((mxPts(id) + pts) * 10) / 10;
   const after = mxLvl(id);
-  if (after > before) notify('Maestría', `<b>[${nodeName(NODE[id])}]</b>\n\nMaestría ${ROMAN[before - 1]} → <b>${ROMAN[after - 1]}</b>${NODE[id].kind === 'passive' ? `\nEfecto ×${mxScale(id).toFixed(2).replace('.', ',')}` : ''}`);
+  if (after > before) notify('Maestría', `<b>[${nodeName(NODE[id])}]</b>\n\nMaestría ${MX_LABEL[before - 1]} → <b>${MX_LABEL[after - 1]}</b>${after === 6 ? ' (Ascendida)' : ''}${NODE[id].kind === 'passive' ? `\nEfecto ×${mxScale(id).toFixed(2).replace('.', ',')}` : ''}`);
 }
 
 function useTonic(id) {
-  if (!S.inventory.tonic || !hasNode(id) || mxLvl(id) >= 5) return;
+  if (!S.inventory.tonic || !hasNode(id) || mxLvl(id) >= MX_MAX) return;
   S.inventory.tonic--;
   addMastery(id, 20);
   notify(ITEMS.tonic.name, `<b>[${nodeName(NODE[id])}]</b>\n\nMaestría +20`);
@@ -376,7 +422,9 @@ function activeBlocked(n) {
   if (n.act === 'phase' && !(S.daily.dungeon && !S.daily.dungeon.done) && !(S.event && S.event.type === 'emergency' && !S.event.done && S.event.date === today())) return 'No hay mazmorra ni emergencia abierta';
   if (n.act === 'sense' && S.event && S.event.date === today()) return 'Hoy ya hubo un evento';
   if (n.act === 'replan' && !(S.awakened && S.profile)) return 'No disponible';
-  if ((n.act === 'rage' || n.act === 'ruin') && S.boss && S.boss.defeated) return 'El jefe de esta semana ya cayó';
+  if ((n.act === 'rage' || n.act === 'ruin' || n.act === 'assassinate') && S.boss && S.boss.defeated) return 'El jefe de esta semana ya cayó';
+  if (n.act === 'arise' && !(openDomain() || (raidOn() && S.raid.phases[raidDay()] && !S.raid.phases[raidDay()].done))) return 'No hay mazmorra ni incursión abierta';
+  if (n.act === 'assassinate' && !((S.event && S.event.type === 'emergency' && S.event.done && S.event.date === today()) || ((S.log || {})[today()] || {}).dungeon)) return 'Hoy no superaste emergencia ni mazmorra';
   return '';
 }
 
@@ -393,6 +441,13 @@ function useActive(id) {
   else if (n.act === 'phase') { msg = rerollOpenChallenge(); }
   else if (n.act === 'sense') { S.eventDay = null; rollEvent(true); msg = 'Tu percepción revela algo cerca…'; }
   else if (n.act === 'replan') { msg = replanDay(); }
+  else if (n.act === 'assassinate') { hitBoss('assassinate'); msg = 'El jefe semanal recibió 250 de daño.'; }
+  else if (n.act === 'taunt') { decayFatigue(); S.hp = maxHP(); S.fatigue = Math.round(S.fatigue / 2); msg = 'HP completo · fatiga a la mitad'; }
+  else if (n.act === 'arise') {
+    const d = openDomain();
+    if (d) { const i = d.steps.findIndex((s) => !s.done); msg = `Tu ejército despejó: ${d.steps[i].name}`; dungeonStep(i); }
+    else { const ph = S.raid.phases[raidDay()], i = ph.steps.findIndex((s) => !s.done); msg = `Tu ejército despejó: ${ph.steps[i].name}`; raidStep(i); }
+  }
   addMastery(id, 3);
   notify(`[${nodeName(n)}]`, `${msg}\n\nMP −${cost}`);
   save(); render();
@@ -472,21 +527,21 @@ function treeNodeBtn(n) {
   const st = nodeState(n), [x, y] = TREE_POS[n.slot];
   const glyph = n.kind === 'ultimate' ? '✦' : n.kind === 'active' ? '⚡' : n.real ? '◆' : '✧';
   return `<button class="tnode st-${st} k-${n.kind} ${treeSel === n.id ? 'sel' : ''}" data-tnode="${n.id}" style="left:${x}%;top:${y}%" aria-label="${esc(nodeName(n))}">
-    <span class="tglyph">${glyph}</span>${hasNode(n.id) ? `<small class="tmx">${ROMAN[mxLvl(n.id) - 1]}</small>` : ''}</button>
+    <span class="tglyph">${glyph}</span>${hasNode(n.id) ? `<small class="tmx">${mxLabel(n.id)}</small>` : ''}</button>
     <span class="tlabel st-${st}" style="left:${x}%;top:${y}%">${esc(nodeName(n))}</span>`;
 }
 
 function treeMap(stat) {
-  const nodes = TREE.filter((n) => n.stat === stat);
+  const nodes = TREE.filter((n) => n.stat === stat && (!n.spec || n.spec === S.spec));
   const by = Object.fromEntries(nodes.map((n) => [n.slot, n]));
-  const edges = [['t1', 't2'], ['t2', 'a'], ['t2', 'b'], ['t2', 'act'], ['a', 't4'], ['b', 't4'], ['t4', 'u'], ['act', 'u']];
+  const edges = [['t1', 't2'], ['t2', 'a'], ['t2', 'b'], ['t2', 'act'], ['a', 't4'], ['b', 't4'], ['t4', 'u'], ['act', 'u'], ['u', 't5']].filter(([p, c]) => by[p] && by[c]);
   const lines = edges.map(([p, c]) => {
     const [x1, y1] = TREE_POS[p], [x2, y2] = TREE_POS[c];
     const on = hasNode(by[p].id) && hasNode(by[c].id);
     const dead = exclTaken(by[p]) || exclTaken(by[c]);
     return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${on ? 'on' : ''} ${dead ? 'dead' : ''}"/>`;
   }).join('');
-  return `<div class="tree-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodes.map(treeNodeBtn).join('')}</div>`;
+  return `<div class="tree-map ${stat === 'spec' ? 'spec' : ''}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodes.map(treeNodeBtn).join('')}</div>`;
 }
 
 function treeSynList() {
@@ -528,9 +583,9 @@ function treeDetail(id) {
         <p class="center timer rest-view" style="min-height:1.2em"></p></div>` : ''}
     ${!tr && n.trial && !trialWon(n) && countersOk(n) && preOk(n) && statOk(n) && !hasNode(id)
       ? `<button class="btn block" data-ttrial="${id}" ${cool || S.tree.trial ? 'disabled' : ''}>${cool ? 'Podés reintentar en unos días' : S.tree.trial ? 'Ya tenés otra prueba en curso' : `Aceptar: ${TREE_TRIALS[n.trial][0]}`}</button>` : ''}
-    ${hasNode(id) ? `<div class="label" style="margin-top:8px">Maestría ${ROMAN[mxLvl(id) - 1]}${mxLvl(id) < 5 ? ` · ${Math.floor(mxPts(id))} / ${MASTERY_STEPS[mxLvl(id)]}` : ' · máxima'}</div>
-        ${mxLvl(id) < 5 ? bar('', mxPts(id) - MASTERY_STEPS[mxLvl(id) - 1], MASTERY_STEPS[mxLvl(id)] - MASTERY_STEPS[mxLvl(id) - 1]) : ''}
-        ${S.inventory.tonic && mxLvl(id) < 5 ? `<button class="btn block small" data-ttonic="${id}">⚗️ Usar Elixir de Maestría (+20) · tenés ${S.inventory.tonic}</button>` : ''}
+    ${hasNode(id) ? `<div class="label" style="margin-top:8px">Maestría ${mxLabel(id)}${mxLvl(id) === 5 ? ' · siguiente: Ascendida (efecto ×2,25)' : ''}${mxLvl(id) < MX_MAX ? ` · ${Math.floor(mxPts(id))} / ${MASTERY_STEPS[mxLvl(id)]}` : ' · Ascendida'}</div>
+        ${mxLvl(id) < MX_MAX ? bar('', mxPts(id) - MASTERY_STEPS[mxLvl(id) - 1], MASTERY_STEPS[mxLvl(id)] - MASTERY_STEPS[mxLvl(id) - 1]) : ''}
+        ${S.inventory.tonic && mxLvl(id) < MX_MAX ? `<button class="btn block small" data-ttonic="${id}">⚗️ Usar Elixir de Maestría (+20) · tenés ${S.inventory.tonic}</button>` : ''}
         ${act ? `<button class="btn block" data-tact="${id}" ${blocked ? 'disabled' : ''}>${blocked || `Activar (${actMP(n)} MP)`}</button>` : ''}`
       : `<button class="btn block" data-tunlock="${id}" ${st === 'ready' ? '' : 'disabled'}>${st === 'ready' ? `Desbloquear · ${n.cost} punto${n.cost > 1 ? 's' : ''} de talento` : st === 'awake' ? `Faltan puntos: cuesta ${n.cost}` : STATE_LABEL[st]}</button>`}
   </div>`;
@@ -538,13 +593,14 @@ function treeDetail(id) {
 
 function viewTree() {
   const unlocked = Object.keys(S.tree.nodes).length;
-  const tabs = [...Object.keys(STATS), 'syn'];
+  const tabs = [...Object.keys(STATS), ...(S.spec ? ['spec'] : []), 'syn'];
+  if (treeStat === 'spec' && !S.spec) treeStat = 'str';
   const sel = treeSel && NODE[treeSel] && (treeStat === 'syn' ? NODE[treeSel].syn : NODE[treeSel].stat === treeStat) ? treeSel : null;
   const actives = TREE.filter((n) => hasNode(n.id) && (n.kind === 'active' || n.act));
   return fold('tree', `${unlocked} desbloqueadas · ${tpFree()} punto${tpFree() === 1 ? '' : 's'} libre${tpFree() === 1 ? '' : 's'}`, `<div class="win tree-win"><div class="win-title">${TT('Árbol de Habilidades', 'Talentos')}</div>
     <div class="row" style="font-size:14px"><span class="muted">Puntos de talento</span><b class="gold">${tpFree()} <span class="muted" style="font-weight:400">de ${tpEarned()}</span></b></div>
     <details><summary class="muted" style="font-size:13px">¿Cómo se consiguen?</summary><p style="font-size:13px;margin:4px 0">1 cada 3 niveles · 1 cada 3 niveles de logros · 1 por estrella de la constelación · 1 cada 3 jefes semanales · hitos del pase de temporada y metas semanales con ${nodeName(NODE.intU)}.<br>No alcanzan para todo: elegí ramas. Cada habilidad también pide atributo y una condición de despertar.</p></details>
-    <div class="seg tseg">${tabs.map((k) => `<button data-tstat="${k}" class="${treeStat === k ? 'on' : ''}">${k === 'syn' ? '✧' : STATS[k][1]}</button>`).join('')}</div>
+    <div class="seg tseg">${tabs.map((k) => `<button data-tstat="${k}" class="${treeStat === k ? 'on' : ''}">${k === 'syn' ? '✧' : k === 'spec' ? SPECS[S.spec].ico : STATS[k][1]}</button>`).join('')}</div>
     ${treeStat === 'syn' ? treeSynList() : treeMap(treeStat)}
     ${treeDetail(sel)}
     ${actives.length ? `<hr><div class="label">Activas listas</div>${actives.map((n) => `<div class="row" style="padding:3px 0"><span>${esc(nodeName(n))}</span><button class="btn small" data-tact="${n.id}" ${activeBlocked(n) ? 'disabled' : ''}>${activeBlocked(n) || `${actMP(n)} MP`}</button></div>`).join('')}` : ''}

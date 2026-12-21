@@ -40,6 +40,7 @@ function defaultState() {
     ai: { week: null, seen: {}, done: 0, lastKinds: [] },
     engine: { hist: {}, followed: 0 },
     cosm: { owned: [], aura: null, frame: null },
+    canon: { tier: {}, unlocked: {}, step: 0 }, army: { posts: {} }, heat: { rules: [], since: {} }, spec: null, raid: null, monarch: null, story: {},
     statHist: [],
   };
 }
@@ -58,7 +59,9 @@ function normalize(st) {
   st.journal = st.journal || {};
   st.gear = Object.assign(D.gear, st.gear);
   st.gm = Object.assign(D.gm, st.gm);
-  for (const k of ['tree', 'dom', 'ai', 'engine', 'cosm']) st[k] = Object.assign(D[k], st[k]);
+  for (const k of ['tree', 'dom', 'ai', 'engine', 'cosm', 'canon', 'army', 'heat']) st[k] = Object.assign(D[k], st[k]);
+  st.canon.tier = st.canon.tier || {}; st.canon.unlocked = st.canon.unlocked || {};
+  st.army.posts = st.army.posts || {}; st.heat.rules = st.heat.rules || []; st.heat.since = st.heat.since || {};
   for (const k of ['nodes', 'aw', 'mx', 'cd', 'trialFail', 'buff']) st.tree[k] = st.tree[k] || {};
   for (const k of ['clears', 'best', 'types']) st.dom[k] = st.dom[k] || {};
   st.ai.seen = st.ai.seen || {};
@@ -127,7 +130,8 @@ function load() {
 // Each check runs on its own: a bug in one system never stops the save itself.
 const SAVE_CHECKS = () => [checkRealStats, checkAchievements, gmReadyNotice, checkConstellation,
   typeof checkTree === 'function' ? checkTree : null, typeof checkNewTitles === 'function' ? checkNewTitles : null,
-  typeof checkGoals === 'function' ? checkGoals : null];
+  typeof checkGoals === 'function' ? checkGoals : null, typeof checkMonarch === 'function' ? checkMonarch : null,
+  typeof checkMonarchLevels === 'function' ? checkMonarchLevels : null, typeof checkStory === 'function' ? checkStory : null];
 function save() {
   for (const fn of SAVE_CHECKS()) { if (fn) try { fn(); } catch (e) { console.warn(e); } }
   writeState();
@@ -149,7 +153,7 @@ const rank = () => {
   return S.theme === 'varka' ? RANKS_VARKA[i] : RANKS[i][1];
 };
 const EX_VARKA = { pushups: 'Flexiones de caballero', situps: 'Abdominales de escudero', squats: 'Sentadillas del mandoble', run: 'Marcha de expedición' };
-const exLabel = (k) => (S.theme === 'varka' ? EX_VARKA[k] : EXERCISES[k].name);
+const exLabel = (k) => (typeof canonTier === 'function' && canonTier(k) ? CANON_VARIANTS[k][canonTier(k)][0] : S.theme === 'varka' ? EX_VARKA[k] : EXERCISES[k].name);
 
 // Letters "sent" by Varka from the expedition (original flavor text).
 const VARKA_LETTERS = [

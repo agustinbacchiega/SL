@@ -362,7 +362,8 @@ function viewStatus() {
         <div><span class="label">Nombre:</span> <span class="${cons() >= 6 ? 'c6-name' : ''} ${nameClass()}">${esc(S.name)}</span></div>
         <div><span class="label">Clase:</span> ${S.job}</div>
         <div><span class="label">Título:</span> ${t}</div>
-        <div><span class="label">Rango:</span> <span class="rank">${rank()}</span></div>
+        <div><span class="label">Rango:</span> <span class="rank">${rank()}</span>${S.level > 100 ? ` <span class="rank gold">Monarca +${S.level - 100}</span>` : ''}</div>
+        ${S.spec ? `<div><span class="label">Especialización:</span> ${specName(S.spec)}</div>` : ''}
         ${S.reeval ? `<div><span class="label">Evaluación:</span> <span class="rank">${gradeName(S.reeval.grade)}</span></div>` : ''}
       </div>
     </div>
@@ -384,11 +385,16 @@ function viewStatus() {
     ${S.shadows.length ? `<div class="row"><span class="label">Ejército de sombras</span><b style="color:var(--purple)">${S.shadows.length}</b></div>` : ''}
   </div>
   <button class="btn block" id="card" style="margin:-4px 0 16px">🪪 Tarjeta de cazador</button>
+  ${viewSpec()}
   ${viewAnalysis()}
   ${viewTree()}
+  ${viewArmy()}
   ${viewConstellation()}
   ${viewCalendar()}
   ${fold('progress', 'Constancia, peso y récords', viewProgress())}
+  ${viewLife()}
+  ${viewChronicle()}
+  ${viewStory()}
   ${S.profile ? fold('body', `${S.weights.length ? S.weights[S.weights.length - 1].kg : S.profile.answers.weight} kg · meta ${S.profile.answers.goalWeight} kg`, viewProfile()) : ''}
   ${fold('skills', `${(S.equipped || []).length} de ${maxSlots()} equipadas`, `<div class="win"><div class="win-title">Habilidades</div>
     <p class="muted center" style="margin-top:0;font-size:14px">Ranuras equipadas: <b>${(S.equipped || []).length} / ${maxSlots()}</b>
@@ -468,9 +474,11 @@ function viewQuests() {
       <p class="center">Completar el DOBLE de la misión diaria en un solo día.</p>
       <button class="btn block" id="jobAccept">Aceptar misión</button></div>`;
   }
+  html += viewRaid();
   html += viewDomainActive();
   html += viewEvent();
   html += viewBoss();
+  html += viewMonarch();
   html += viewCommissions();
   html += viewWeeklyRequest();
   html += `<div class="win" id="sideq"><div class="win-title">Misiones Secundarias</div>
@@ -520,7 +528,11 @@ function viewMore() {
     <p class="muted" style="margin-top:0;font-size:15px">Canon: 100 / 100 / 100 / 10 km. Ajustalo a tu nivel real y subilo con el tiempo.</p>
     <div class="grid2">${Object.entries(EXERCISES).map(([k, e]) => `<label>${e.name}${e.unit ? ` (${e.unit})` : ''}
       <input type="number" min="0" step="${k === 'run' ? 0.5 : 1}" data-target="${k}" value="${S.targets[k]}"></label>`).join('')}</div>
+    ${viewCanon()}
+    ${S.profile ? `<div class="row" style="margin-top:8px"><span>Ciclos mensuales de entrenamiento</span><button class="btn small" id="cycleTgl">${S.cycleOff ? 'No' : 'Sí'}</button></div>` : ''}
   </div>
+  ${viewBackup()}
+  ${viewHeat()}
   ${fold('penaltycfg', `${S.block.hours} h · ${BLOCK_MODES[S.block.mode]}`, `<div class="win"><div class="win-title">Zona de Castigo</div>
     <label>Ejercicio de castigo<input id="ptask" value="${esc(S.penaltyTask)}"></label>
     <div class="grid2" style="margin-top:8px">

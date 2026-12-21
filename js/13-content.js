@@ -170,6 +170,7 @@ const COSMETICS = {
   aura_violet: { type: 'aura', name: ['Aura de las Sombras', 'Aura Electro'] },
   aura_crimson: { type: 'aura', name: ['Aura Carmesí', 'Aura Pyro'] },
   aura_gold: { type: 'aura', name: ['Aura del Monarca', 'Aura del Arconte'] },
+  aura_ascended: { type: 'aura', name: ['Aura Ascendida', 'Aura Celestial'] },
   frame_hex: { type: 'frame', name: ['Marco Hexagonal', 'Marco de Favonius'], color: ['#3fb6ff', '#4fd1b4'] },
   frame_rune: { type: 'frame', name: ['Marco Rúnico', 'Marco de Cecilias'], color: ['#b48cff', '#e8c46a'] },
 };

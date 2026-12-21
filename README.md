@@ -81,6 +81,21 @@ Todo lo nuevo funciona en los dos temas, con su propia estética, y se guarda en
 - **Paridad entre temas**: Solo Leveling ahora tiene Misiones Menores, Petición Semanal (personajes de Solo Leveling), Entrenamiento Mental (estudio con mentores de la Asociación de Cazadores), Protocolo de Rango S y el Mensaje del Sistema diario (70 frases). Mondstadt suma 40 cartas de Varka y 14 del régimen.
 - **Datos**: la partida se migra a la versión 2 sin borrar nada, se guarda una copia de la partida anterior (`sl-system-v1-backup-v1`) y, si los datos guardados no se pueden leer, la app no los sobrescribe.
 
+## Niveles avanzados y novedades (v3)
+
+- **Más allá del canon**: al llegar a 100 / 100 / 100 / 10 km, cada 14 diarias se desbloquea una variante más difícil de un ejercicio (flexiones arqueras, sentadillas pistol, fartlek…). Respeta las lesiones y se elige en *Sistema → Dificultad*. Cada nivel de variante suma XP a la diaria.
+- **Ciclos mensuales**: cada mes tiene un foco (fuerza, resistencia, potencia o movilidad) que ordena el plan semanal y ajusta series, repeticiones y descansos. Se puede desactivar.
+- **Segundo cambio de clase (nivel 70)**: Soberano de las Sombras, Asesino o Tanque (en Mondstadt: Capitán de Caballería, Explorador de la Orden o Caballero de la Catedral), con prueba de un día y árbol propio de 4 habilidades.
+- **Ejército**: las sombras (o caballeros) ascienden de Soldado a General al repetirse y se asignan a 4 puestos con efectos.
+- **Incursiones**: 4 días seguidos, 3 llaves, una fase por día; si faltás uno, fracasa.
+- **Monarca del mes**: un jefe que se vence con los números de todo el mes.
+- **Calor del Arquitecto (nivel 50)**: reglas voluntarias más duras a cambio de más XP y puntos de temporada.
+- **Trascendencia**: quinto nivel de cada árbol (atributo 75) y maestría Ascendida (✦, efecto ×2,25).
+- **Niveles de Monarca**: después del 100, cada nivel da un punto de talento.
+- **Copia de seguridad**: botón para guardar la partida en Archivos/iCloud/Drive, recordatorio si pasan 14 días y 3 copias automáticas diarias restaurables.
+- **Descanso y nutrición**: sueño, pasos, proteína y agua; completan misiones solas y alimentan el Análisis. Desde Atajos del iPhone: `https://agustinbacchiega.github.io/SL/?sueno=7.5&pasos=9000&proteina=1&agua=1`.
+- **Gráfico de atributos**, **Crónica anual** compartible e **Historia** en 10 capítulos por tema que se desbloquean por nivel.
+
 ## Bloqueo de apps en el castigo
 
 Una app web no puede bloquear otras apps por sí sola, así que se apoya en el sistema del teléfono (configurable en *Sistema → Zona de Castigo*):

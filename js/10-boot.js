@@ -10,10 +10,10 @@ ensureSince();
 checkDeloadNotice();
 gmCheckTrial();
 akaChecks();
-try { ensureWeekGoals(); checkNewTitles(); } catch (e) { console.warn(e); }
+try { ensureWeekGoals(); checkNewTitles(); checkRaid(); takeSnapshot(); importFromUrl(); } catch (e) { console.warn(e); }
 render();
 setInterval(() => {
-  if (rollover()) { rollEvent(); ensureBoss(); checkDeloadNotice(); gmCheckTrial(); akaChecks(); try { ensureWeekGoals(); checkTreeTrial(); } catch (e) { console.warn(e); } render(); }
+  if (rollover()) { rollEvent(); ensureBoss(); checkDeloadNotice(); gmCheckTrial(); akaChecks(); try { ensureWeekGoals(); checkTreeTrial(); checkRaid(); takeSnapshot(); } catch (e) { console.warn(e); } render(); }
   maybeRemind();
   const t = $('#timer');
   if (t) t.textContent = timeLeft();

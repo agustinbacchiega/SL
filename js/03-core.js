@@ -68,6 +68,9 @@ function gainXP(base, source) {
   if (titleIs('legend')) mult += 0.2;
   if (source === 'study' && titleIs('thesis')) mult += 0.1;
   if (source) mult += fx('xp:' + source);
+  if (source === 'daily' && typeof canonBonus === 'function') mult += canonBonus();
+  if (typeof heatMult === 'function') mult += heatMult();
+  if (titleIs('eternal')) mult += 0.1;
   if (source === 'daily' && cons() >= 1) mult += 0.15;
   if (cons() >= 6) mult += 0.1;
   if (titleIs('gm')) mult += 0.1;
@@ -178,6 +181,7 @@ function claimDaily() {
 }
 
 function raiseDifficulty() {
+  if (atCanon()) return raiseCanon();
   const before = JSON.stringify(S.targets);
   for (const k in S.targets) {
     const up = k === 'run' ? Math.round(S.targets[k] * 1.1 * 2) / 2 : Math.round((S.targets[k] * 1.1) / 5) * 5;
@@ -212,10 +216,10 @@ function rollover() {
     if (secs) prev.timer = secs;
     if (missed) prev.missed = true;
   }
-  if (missed && S.awakened && S.daily.date && pausedOn(S.daily.date)) {
+  if (missed && S.awakened && S.daily.date && pausedOn(S.daily.date) && !heatOn('noshield')) {
     dayLog(S.daily.date).paused = true;
     S.daily = freshDaily(t);
-  } else if (missed && S.awakened && S.daily.date && (consShield() || treeGuard())) {
+  } else if (missed && S.awakened && S.daily.date && !heatOn('noshield') && (consShield() || treeGuard())) {
     dayLog(S.daily.date).shielded = true;
     S.daily = freshDaily(t);
   } else if (missed && S.awakened && S.daily.date) {
@@ -224,7 +228,7 @@ function rollover() {
     dayLog(t).penalty = true;
     const hours = penaltyHours();
     S.penalty = { date: t, until: Date.now() + hours * 3.6e6, taskDone: false };
-    const loss = Math.round(maxHP() * (titleIs('overcame') ? 0.25 : 0.5) * Math.max(0.3, 1 - fx('penaltyHP')));
+    const loss = Math.round(maxHP() * (titleIs('overcame') ? 0.25 : 0.5) * Math.max(0.3, 1 - fx('penaltyHP')) * (heatOn('doublepen') ? 1.5 : 1));
     S.hp = Math.max(1, S.hp - loss);
     S.daily = freshDaily(t);
     notify('ADVERTENCIA', `No has completado la misión diaria.\n\nSerás transportado a la <b>Zona de Castigo</b>.\n\n[Misión de Castigo: Sobrevivir]\nDuración: ${hours} h\nApps prohibidas: ${esc(S.block.apps || 'ninguna')}\nHP -${loss}`,
@@ -263,6 +267,7 @@ function clearPenalty() {
 
 function useItem(id) {
   if (!S.inventory[id]) return;
+  if (['hp', 'mp', 'fat'].includes(id) && heatOn('nopots')) return notify(heatName(), 'Regla activa: Sin pociones.');
   S.inventory[id]--;
   if (id === 'box') {
     const lucky = hasSkill('Fortuna') || fxOn('boxLuck');
@@ -305,7 +310,7 @@ function completeSide(q) {
 /* ================= v2 modifiers used above ================= */
 
 const fatGainMult = () => Math.max(0.3, 1 - Math.min(0.7, fx('fatGain')));
-const penaltyHours = () => Math.max(0.5, Math.round(S.block.hours * (1 - Math.min(0.75, fx('penaltyHours'))) * 2) / 2);
+const penaltyHours = () => Math.max(0.5, Math.round(S.block.hours * (1 - Math.min(0.75, fx('penaltyHours'))) * (heatOn('doublepen') ? 2 : 1) * 2) / 2);
 
 // Voluntad Inquebrantable (title): once a month, a broken streak keeps half.
 function halfStreak(streak) {
@@ -319,8 +324,11 @@ function halfStreak(streak) {
 
 // Cuerpo Inmortal (VIT ultimate): one missed day per month without penalty.
 function treeGuard() {
-  if (!fxOn('guard') || S.tree.guard === today().slice(0, 7)) return false;
-  S.tree.guard = today().slice(0, 7);
-  notify(TT('Árbol de Habilidades', 'Talentos'), `<b>[${nodeName(NODE.vitU)}]</b>\n\nNo completaste la misión diaria, pero tu cuerpo resistió.\nSin castigo y tu racha sigue intacta.\n\nSe recarga el mes que viene.`);
+  if (typeof heatOn === 'function' && heatOn('noshield')) return false;
+  const m = today().slice(0, 7);
+  const a = fxOn('guard') && S.tree.guard !== m, b = fxOn('guard2') && S.tree.guard2 !== m;
+  if (!a && !b) return false;
+  if (a) S.tree.guard = m; else S.tree.guard2 = m;
+  notify(TT('Árbol de Habilidades', 'Talentos'), `<b>[${a ? nodeName(NODE.vitU) : 'Protección de especialización'}]</b>\n\nNo completaste la misión diaria, pero tu cuerpo resistió.\nSin castigo y tu racha sigue intacta.\n\nSe recarga el mes que viene.`);
   return true;
 }

@@ -210,7 +210,7 @@ const WEEKLY_BOSSES = ['Igris, el Caballero Sangriento', 'Tusk, el Alto Orco', '
 const WEEKLY_BOSSES_VARKA = ['Stormterror Dvalin', 'Andrius, Señor de los Lobos', 'Tartaglia, el Undécimo Heraldo', 'Azhdaha',
   'La Signora', 'Marioneta de la Shogun'];
 // Damage per activity; HP scales with planned training days so a normal week can win.
-const BOSS_DMG = { study: 40, daily: 100, routine: 60, dungeon: 80, secret: 50, emergency: 50, test: 40, side: 20, journal: 10, commission: 15, sideDagger: 60, ultimate: 300, sprint: 0, goal: 40 };
+const BOSS_DMG = { assassinate: 250, study: 40, daily: 100, routine: 60, dungeon: 80, secret: 50, emergency: 50, test: 40, side: 20, journal: 10, commission: 15, sideDagger: 60, ultimate: 300, sprint: 0, goal: 40 };
 
 function weekStart(d = new Date()) {
   const x = new Date(d);
@@ -226,7 +226,7 @@ function ensureBoss() {
     notify('Jefe Semanal', `<b>${bossName()}</b> escapó con ${S.boss.hp} HP.\n\nUn nuevo jefe apareció esta semana.`);
   const n = Math.round((new Date(wk) - new Date('2024-01-01')) / (7 * 864e5));
   // Shadow army (job skill): every 10 shadows the new boss starts 5% weaker (max 25%).
-  const weak = S.job !== 'Ninguno' ? Math.min(0.25, Math.floor((S.shadows || []).length / 10) * 0.05) + (fxOn('bossShadow') ? 0.1 : 0) : 0;
+  const weak = Math.min(0.5, (S.job !== 'Ninguno' ? Math.min(0.25, Math.floor((S.shadows || []).length / 10) * 0.05) + (fxOn('bossShadow') ? 0.1 : 0) : 0) + fx('bossWeak'));
   const hp = Math.round(bossMaxHP() * (1 - weak));
   S.boss = { week: wk, n, max: bossMaxHP(), hp, defeated: false, hits: [], v: 2, weak };
 }
@@ -258,7 +258,7 @@ function hitBoss(kind, stat) {
   const base = kind === 'sprint' ? Math.round(tgt('run') * 10) : (BOSS_DMG[kind] ?? BOSS_DMG.side);
   if (!base) return;
   const kindKey = kind === 'sideDagger' ? 'side' : kind;
-  const dmg = Math.round(base * (1 + fx('boss:' + kindKey) + (rageOn() ? 0.5 : 0)));
+  const dmg = Math.round(base * (1 + fx('boss:' + kindKey) + fx('boss:all') + (rageOn() ? 0.5 : 0)));
   b.hp = Math.max(0, b.hp - dmg);
   b.hits = [{ kind, dmg, date: today() }, ...b.hits].slice(0, 6);
   if (b.hp > 0) return;

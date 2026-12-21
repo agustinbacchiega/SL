@@ -150,6 +150,7 @@ document.addEventListener('click', (ev) => {
       S.side.push({ id: Date.now(), name, stat: $('#sqStat').value, xp: Number($('#sqXp').value), done: null });
       save(); render(); return;
     }
+    case 'cycleTgl': S.cycleOff = !S.cycleOff; save(); render(); return;
     case 'snd': S.sound = !S.sound; save(); render(); return;
     case 'notif': return enableReminder();
     case 'export': return exportData();

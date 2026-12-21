@@ -142,6 +142,14 @@ function insights() {
     add('talent', 52, `Tenés ${tpFree()} puntos de talento sin usar.`, ready.length ? `${plural(ready.length, 'habilidad está lista', 'habilidades están listas')} para desbloquear, por ejemplo [${nodeName(ready[0])}].` : 'Ninguna habilidad cumple todavía su condición de despertar: mirá los requisitos en el árbol.', { label: 'Ver árbol', go: `status|tree|${ready[0] ? ready[0].stat || 'syn' : ''}` });
   }
 
+  // Sleep vs performance.
+  const sl = pastDays(42).filter((d) => LG(d).sleep != null);
+  if (sl.length >= 7) {
+    const avgS = (arr) => (arr.length ? arr.reduce((a, d) => a + LG(d).sleep, 0) / arr.length : null);
+    const on = avgS(sl.filter((d) => LG(d).daily)), off = avgS(sl.filter((d) => !LG(d).daily)), all = avgS(sl);
+    if (on != null && off != null && on - off >= 0.5) add('sleep', 72, `Los días que cumplís la diaria dormiste en promedio ${nf(Math.round(on * 10) / 10)} h; los que no, ${nf(Math.round(off * 10) / 10)} h.`, `${sl.length} noches registradas en 6 semanas. Dormir más parece ayudarte más que cualquier poción.`);
+    else if (all < 6.5) add('sleep', 68, `Dormiste en promedio ${nf(Math.round(all * 10) / 10)} h en ${sl.length} noches registradas.`, 'Por debajo de 7 h la recuperación baja. El motor de misiones va a ser más cuidadoso con la carga cuando duermas poco.');
+  }
   // Commissions done less than half.
   const commDays = pastDays(14).map(LG).filter((L) => L.comm != null);
   if (commDays.length >= 5) {
@@ -351,6 +359,11 @@ function engineCandidates() {
     const type = fat >= 60 ? 'sanctum' : ws === 'int' && !domBlocked('archive') ? 'archive' : ws === 'per' && !domBlocked('watch') ? 'watch' : ws === 'agi' && !domBlocked('hunt') ? 'hunt' : 'gate';
     if (!domBlocked(type)) add({ id: 'portal', src: 'Mazmorra', title: `${domName(type)} (${domCost(type)} llave${domCost(type) > 1 ? 's' : ''})`, mins: type === 'archive' ? 50 : 20, prio: 24, stat: DOMAIN_TYPES[type].stat, heavy: !DOMAIN_TYPES[type].recovery && !DOMAIN_TYPES[type].mental, recovery: !!DOMAIN_TYPES[type].recovery, go: 'quests|portal|', why: `Tenés ${keys()} llaves.${fat >= 60 ? ' Elegí una de recuperación por tu fatiga.' : ` Elegida por ${STATS[DOMAIN_TYPES[type].stat][1]}.`}` });
   }
+  if (raidOn() && S.raid.phases[raidDay()] && !S.raid.phases[raidDay()].done) add({ id: 'raid', src: 'Incursión', title: `Fase ${raidDay() + 1}: ${RAID_PHASES[raidDay()][1]}`, mins: 35, prio: 92, must: true, heavy: true, go: 'quests|raid|', why: 'Si hoy no la completás, la incursión fracasa.' });
+  const bd = backupDays();
+  if (bd == null ? loggedDays(28) >= 14 : bd > 14) add({ id: 'backup', src: 'Datos', title: 'Guardar una copia de la partida', mins: 1, prio: 26, go: 'more|backup|', why: bd == null ? 'Nunca guardaste una copia fuera del teléfono.' : `La última copia externa es de hace ${bd} días.` });
+  const mdt = monarchDamage(), mleft = monarchMax() - mdt.total, mdays = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() - new Date().getDate();
+  if (mleft > 0 && mdays <= 5 && !(S.monarch && S.monarch.defeated)) add({ id: 'monarch', src: 'Monarca', title: `Al Monarca del mes le quedan ${mleft.toLocaleString('es')} HP`, mins: 0, prio: 38, info: true, go: 'quests|monarch|', why: `Quedan ${plural(mdays + 1, 'día', 'días')} del mes. Diaria 100, rutina 60, km 15.` });
   if (!(S.journal && S.journal[today()] && S.journal[today()].text)) add({ id: 'journal', src: 'Diario', title: 'Escribir la entrada de hoy', mins: 5, prio: 16 + (ws === 'int' ? 12 : 0), stat: 'int', go: 'status||', why: '+15 XP; cada 10 entradas suben INT.' });
   if (fxOn('eliteQuest') && !S.daily.secret) add({ id: 'elite', src: 'Élite', title: 'Superar los límites: el doble de la misión diaria', mins: 45, prio: 34, heavy: true, stat: 'str', go: 'quests|dailyq|', why: 'Misión de élite habilitada por tu título.' });
   return c;
@@ -367,6 +380,8 @@ const engineDoneId = (id) => {
   if (id === 'wreq') return S.wreq && S.wreq.done;
   if (id === 'seminar') return S.aka && S.aka.sem && S.aka.sem.done;
   if (id === 'elite') return !!S.daily.secret;
+  if (id === 'raid') return !raidOn() || (S.raid.phases[raidDay()] && S.raid.phases[raidDay()].done);
+  if (id === 'backup') return S.backupAt === today();
   if (id.startsWith('side')) { const q = S.side.find((x) => 'side' + x.id === id); return q && q.done === today(); }
   return false;
 };
@@ -382,7 +397,8 @@ function engineDay() {
 
 function enginePlan() {
   engineDay();
-  const fat = S.fatigue, ws = weakStat().k;
+  const slept = LG(today()).sleep;
+  const fat = S.fatigue + (slept != null && slept < 6 ? 20 : 0), ws = weakStat().k;
   const budget = S.profile ? +S.profile.answers.time + 15 : 45;
   const all = engineCandidates().map((x) => {
     let s = x.prio;

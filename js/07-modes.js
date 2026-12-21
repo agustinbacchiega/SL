@@ -169,7 +169,7 @@ const PAUSE_REASONS = { sick: 'Enfermo / lesionado', travel: 'De viaje', other: 
 function startPause(days, reason) {
   const left = pausePerMonth() - pauseUsed();
   days = Math.min(days, left);
-  if (days < 1 || S.penalty) return;
+  if (days < 1 || S.penalty || heatOn('noshield')) return;
   const from = today(), end = new Date(); end.setDate(end.getDate() + days - 1);
   S.pause = { from, to: today(end), reason };
   S.pauseDays = S.pauseDays || [];
@@ -327,7 +327,7 @@ function seasonGain(kind) {
   if (!S.awakened || !S.profile) return;
   ensureSeason();
   const se = S.season;
-  se.pts += Math.round((SEASON_PTS[kind] || 0) * (1 + fx('season:' + kind) + fx('season:all')));
+  se.pts += Math.round((SEASON_PTS[kind] || 0) * (1 + fx('season:' + kind) + fx('season:all') + (typeof heatMult === 'function' ? heatMult() : 0)));
   const got = [];
   while (se.lvl < SEASON_LEVELS && se.pts >= seasonPtsFor(se.lvl + 1)) {
     se.lvl++;
@@ -375,7 +375,8 @@ const CONSTELLATION = [
 ];
 const cons = () => S.cons || 0;
 const consName = (i) => CONSTELLATION[i].name[S.theme === 'varka' ? 1 : 0];
-const apPerLevel = () => (cons() >= 5 ? 4 : 3);
+// Past level 100 (Monarch levels) each level gives a talent point instead of stat points.
+const apPerLevel = () => (S.level > 100 ? 0 : cons() >= 5 ? 4 : 3);
 
 function checkConstellation() {
   if (!S.awakened || !S.profile) return;
@@ -391,6 +392,7 @@ function checkConstellation() {
 
 // Weekly shield from C3: returns true when it absorbed a missed day.
 function consShield() {
+  if (typeof heatOn === 'function' && heatOn('noshield')) return false;
   if (cons() < 3 || S.consShield === weekStart()) return false;
   S.consShield = weekStart();
   notify('Constelación', `<b>C3 · ${consName(2)}</b>\n\nNo completaste la misión diaria, pero tu constelación te protegió.\nSin castigo y tu racha sigue intacta.\n\nSe recarga el lunes.`);

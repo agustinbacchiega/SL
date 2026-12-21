@@ -73,6 +73,9 @@ const TITLES = {
   rosa: { name: 'Alquimista de Cristales', desc: 'Llegar a 100 h de estudio en Física y Química (Spantamad).', bonus: 'Conservás el bonus de Spantamad aunque cambies de especialidad' },
   testigo: { name: 'Cronista de las Puertas', desc: 'Llegar a 100 h de estudio en Historia y Filosofía (Vahumana).', bonus: 'Conservás el bonus de Vahumana aunque cambies de especialidad' },
   monarch: { name: 'Monarca de las Sombras', desc: 'Alcanzaste el nivel 100.', bonus: 'Toda la XP +25%' },
+  raider: { name: 'Superviviente de la Isla', desc: 'Superar una incursión de 4 días.', bonus: 'El Monarca del mes recibe +10% de daño' },
+  kingslayer: { name: 'Matarreyes', desc: 'Derrotar a un Monarca del mes.', bonus: 'El Monarca del mes recibe +20% de daño' },
+  eternal: { name: 'Monarca Eterno', desc: 'Llegar a Monarca +50 (nivel 150).', bonus: 'Toda la XP +10%' },
   // v2 titles: each one changes how a system works.
   tactician: { name: 'Estratega del Sistema', desc: 'Completar 30 misiones recomendadas por el motor de misiones.', bonus: 'El motor de misiones muestra 1 recomendación más' },
   keymaster: { name: 'Guardián de las Llaves', desc: 'Despejar 8 tipos distintos de mazmorra.', bonus: 'Podés despejar una mazmorra más por día' },
@@ -324,6 +327,7 @@ function recommended() {
   const a = S.profile.answers;
   const { goals, beginner } = RSET();
   let list = [...goals[a.goal]];
+  if (typeof cycleOrder === 'function') list = cycleOrder(list);
   if ((a.pushups === '0' || a.activity === '0') && list[0] !== beginner) list = [beginner, ...list.filter((r) => r !== beginner)];
   return list;
 }
@@ -342,15 +346,18 @@ function buildRoutine(id) {
   const lvl = R.scale === 'run' ? +a.run : R.scale === 'str' ? +a.pushups : 1;
   const f = (R.scale ? [0.6, 0.8, 1, 1.3][lvl] : 1) * (isDeload() && R.scale ? 0.7 : 1) * (gmOn() && R.scale ? 1.15 : 1);
   const count = Math.min(R.ex.length, { 15: 3, 30: 4, 45: 5, 60: 6 }[a.time]);
-  const sets = (R.sets || [2, 3, 3, 4][lvl]) + (gmOn() && R.scale && !R.sets ? 1 : 0);
+  const C = typeof cycleFocus === 'function' && R.scale && !isRestRoutine(id) && cycleFocus() ? CYCLES[cycleFocus()] : null;
+  const sets = (R.sets || [2, 3, 3, 4][lvl]) + (gmOn() && R.scale && !R.sets ? 1 : 0) + (C && !R.sets ? C.sets : 0);
   const ex = R.ex.slice(0, count).map(([n, amt, unit, avoid, sub]) => {
     const swap = avoid.includes(a.injury) && sub;
-    const v = unit === 'sec' ? Math.max(15, Math.round((amt * f) / 5) * 5) : Math.max(4, Math.round(amt * f));
+    const cf = C ? C.reps : 1;
+    const v = unit === 'sec' ? Math.max(15, Math.round((amt * f * cf) / 5) * 5) : Math.max(4, Math.round(amt * f * cf));
     return { name: swap ? sub : n, adapted: !!swap, v, unit };
   });
   const work = ex.reduce((t, e) => t + (e.unit === 'sec' ? e.v : e.v * 3), 0);
-  const mins = Math.max(5, Math.round((sets * (work + ex.length * R.rest)) / 60));
-  return { ...R, id, sets, ex, mins };
+  const rest = C && C.rest && R.rest ? Math.max(10, R.rest + C.rest) : R.rest;
+  const mins = Math.max(5, Math.round((sets * (work + ex.length * rest)) / 60));
+  return { ...R, id, sets, ex, mins, rest };
 }
 
 const routineDone = (id) => S.routineLog.some((r) => r.date === today() && r.id === id);
@@ -401,6 +408,7 @@ function viewRoutines() {
   const rec = recommended();
   const a = S.profile.answers;
   return viewRoutinesTabs(`${viewGM()}<div class="win"><div class="win-title">Plan Semanal</div>
+    ${cycleFocus() ? `<p class="center" style="margin:0 0 4px;font-size:15px">Ciclo del mes: <b class="gold">${CYCLES[cycleFocus()].name}</b> <span class="muted">· ${CYCLES[cycleFocus()].desc}</span></p>` : ''}
     <p class="center muted" style="margin-top:0;font-size:15px">Objetivo: <b>${GOALS[a.goal]}</b> · ${TRAIN_DAYS[+a.activity].length} días de entrenamiento${a.injury !== 'none' ? ' · ejercicios adaptados a tu lesión' : ''}</p>
     ${plan.map((id, i) => `<div class="row" style="padding:5px 8px;${i === ti ? 'border:1px solid var(--line);border-radius:4px;box-shadow:0 0 8px var(--glow)' : ''}">
       <span class="label">${DAYS[i]}</span><span>${id ? ALL_ROUTINES()[id].name : '<span class="muted">Descanso</span>'}${id && routineDone(id) ? ' ✔' : ''}</span></div>`).join('')}
@@ -423,6 +431,11 @@ function viewRoutines() {
 // Hidden theme: Knights of Favonius (Varka, Genshin Impact). Pure text/color reskin;
 // mechanics and saved progress are shared with the default System theme.
 const VARKA = [
+  ['Superviviente de la Isla', 'Héroe del Espinadragón'],
+  ['Matarreyes', 'Cazador de Dragones'],
+  ['Monarca Eterno', 'Leyenda de Mondstadt'],
+  ['Calor del Arquitecto', 'Juicio de los Arcontes'],
+  ['Ejército de Sombras', 'Caballeros Reclutados'],
   ['Cazador del Protocolo S', 'Discípulo del Gran Maestro'],
   ['Protocolo de Rango S', 'Régimen del Gran Maestro'],
   ['Escriba de la Asociación', 'Escriba de la Akademiya'],

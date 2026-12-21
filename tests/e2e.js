@@ -367,6 +367,78 @@ const yesterday = () => { const y = new Date(); y.setDate(y.getDate() - 1); retu
     await p.context().close();
   }
 
+  // 13. Endgame: beyond canon, cycles, specialization, army, raids, Monarch, heat, levels 100+
+  {
+    const p = await veteran();
+    const c = await p.evaluate(() => { S.targets = { ...CANON }; raiseDifficulty(); const a = canonTier('pushups') + canonTier('situps') + canonTier('squats') + canonTier('run'); raiseDifficulty(); const b = Object.keys(CANON).reduce((t, k) => t + canonTier(k), 0); return { a, b }; });
+    await p.okAll();
+    check('más allá del canon: variante cada 14 diarias', c.a === 0 && c.b === 1, JSON.stringify(c));
+    const v = await p.evaluate(() => { S.canon.tier.pushups = 3; S.canon.unlocked.pushups = 3; return { label: exLabel('pushups'), t: tgt('pushups'), bonus: canonBonus() }; });
+    check('variante cambia nombre, cantidad y bonus de XP', /arqueras/.test(v.label) && v.t === 75 && v.bonus > 0.08, JSON.stringify(v));
+    const inj = await p.evaluate(() => { S.profile.answers.injury = 'shoulder'; const m = canonMax('pushups'); S.profile.answers.injury = 'none'; return m; });
+    check('lesión limita las variantes de esa zona', inj === 1, inj);
+    const cy = await p.evaluate(() => ({ f: cycleFocus(), plan: weekPlan().filter(Boolean).length, sets: buildRoutine('igris').sets }));
+    check('ciclo mensual de entrenamiento activo', !!cy.f && cy.plan > 0, JSON.stringify(cy));
+    const sp = await p.evaluate(() => { S.level = 72; S.job = 'Nigromante'; render(); const shown = !!document.querySelector('[data-spec]'); startSpecTrial('tank'); S.specTrial.steps.forEach((_, i) => specStep(i)); return { shown, spec: S.spec, hp: fx('hpMax'), vis: nodeVisible(NODE.tnk1), hid: nodeVisible(NODE.mon1) }; });
+    await p.okAll();
+    check('segundo cambio de clase con prueba y árbol propio', sp.shown && sp.spec === 'tank' && sp.hp >= 150 && sp.vis && !sp.hid, JSON.stringify(sp));
+    const ar = await p.evaluate(() => { S.shadows = Array(20).fill('Igris').concat(Array(4).fill('Beru'), ['Tank']); const before = fx('boss:all'); assignPost('vanguard', 'Igris'); return { ranks: armyList().map((s) => [s.name, s.rank]), before, after: fx('boss:all') }; });
+    check('ejército con rangos y puestos con efecto', ar.after > ar.before && ar.ranks.some(([n, r]) => n === 'Igris' && r === 3), JSON.stringify(ar));
+    const r1 = await p.evaluate(() => { S.inventory.key = 10; startRaid(); const k = S.inventory.key; S.raid.phases[0].steps.forEach((_, i) => raidStep(i)); return { k, done: S.raid.phases[0].done, st: S.raid.status }; });
+    await p.okAll();
+    check('incursión: 3 llaves y fase del día', r1.k === 7 && r1.done && r1.st === 'active', JSON.stringify(r1));
+    const r2 = await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 2); S.raid.start = today(d); S.raid.phases[0].done = true; checkRaid(); return S.raid.status; });
+    await p.okAll();
+    check('incursión fracasa si se saltea un día', r2 === 'failed', r2);
+    const r3 = await p.evaluate(() => { S.inventory.key = 10; S.raid = null; startRaid(); const d = new Date(); d.setDate(d.getDate() - 3); S.raid.start = today(d); [0, 1, 2].forEach((i) => { S.raid.phases[i].done = true; }); const tp = S.tree.bonus || 0; S.raid.phases[3].steps.forEach((_, i) => raidStep(i)); return { st: S.raid.status, title: S.titles.includes('raider'), tp: (S.tree.bonus || 0) - tp }; });
+    await p.okAll();
+    check('incursión superada da título y talento', r3.st === 'won' && r3.title && r3.tp === 1, JSON.stringify(r3));
+    const mo = await p.evaluate(() => { const before = monarchDamage().total; for (let i = 1; i <= 20; i++) { const d = new Date(); d.setDate(i); if (today(d) > today()) break; const L = (S.log[today(d)] = S.log[today(d)] || {}); L.daily = true; L.routines = ['igris', 'lobo']; } save(); return { before, after: monarchDamage().total, max: monarchMax(), def: S.monarch.defeated, title: S.titles.includes('kingslayer') }; });
+    await p.okAll();
+    check('Monarca del mes se vence con los números del mes', mo.after > mo.before && (mo.after < mo.max || (mo.def && mo.title)), JSON.stringify(mo));
+    const ht = await p.evaluate(() => { S.level = 72; const t0 = tgt('squats'); toggleHeat('targets'); const t1 = tgt('squats'); toggleHeat('targets'); return { t0, t1, still: heatOn('targets'), mult: heatMult() }; });
+    await p.okAll();
+    check('Calor del Arquitecto: regla más dura, más XP, sin quitarla la misma semana', ht.t1 > ht.t0 && ht.still && ht.mult === 0.2, JSON.stringify(ht));
+    const ns = await p.evaluate(() => { toggleHeat('noshield'); S.streak = 8; S.cons = 3; S.consShield = null; const y = new Date(); y.setDate(y.getDate() - 1); S.daily.date = today(y); S.daily.claimed = false; for (const k in S.targets) S.daily.progress[k] = 0; rollover(); return { pen: !!S.penalty }; });
+    await p.okAll();
+    check('Sin escudos: la constelación no protege', ns.pen, JSON.stringify(ns));
+    const lv = await p.evaluate(() => { S.penalty = null; S.heat.rules = []; S.level = 100; S.xp = 0; const ap = S.ap, tp = tpEarned(); gainXP(xpNeeded()); return { lvl: S.level, ap: S.ap - ap, tp: tpEarned() - tp }; });
+    await p.okAll();
+    check('niveles de Monarca: talento en vez de estadística', lv.lvl === 101 && lv.ap === 0 && lv.tp === 1, JSON.stringify(lv));
+    const mx = await p.evaluate(() => { S.tree.nodes.str1 = today(); S.tree.mx.str1 = 400; return { l: mxLabel('str1'), s: mxScale('str1') }; });
+    check('maestría Ascendida (VI)', mx.l === '✦' && mx.s === 2.25, JSON.stringify(mx));
+    const tr = await p.evaluate(() => { S.stats.str = 80; ['str2', 'str3a', 'strA', 'str4', 'strU'].forEach((id) => { S.tree.nodes[id] = today(); }); S.tree.mx.strU = 80; S.tree.mx.str4 = 80; save(); return { aw: awakened(NODE.strT), st: nodeState(NODE.strT) }; });
+    await p.okAll();
+    check('Trascendencia se despierta con maestría IV', tr.aw && ['ready', 'awake'].includes(tr.st), JSON.stringify(tr));
+    for (const t of ['status', 'quests', 'routines', 'inventory', 'more']) { await p.click(`[data-tab=${t}]`); await p.okAll(); }
+    check('sin errores (endgame)', p.errors.length === 0, p.errors.join(' | '));
+    await p.context().close();
+  }
+
+  // 14. Life & data: sleep/steps, Shortcuts link, snapshots, charts, chronicle, story
+  {
+    const p = await veteran();
+    const l = await p.evaluate(() => { S.side.push({ id: 99, name: 'Dormir 8 horas', xp: 30, stat: 'vit', done: null }); S.fatigue = 50; S.fatigueAt = Date.now(); logLife({ sleep: 8, steps: 9500, protein: true }); return { sleep: S.log[today()].sleep, done: S.side.find((q) => q.id === 99).done === today(), fat: Math.round(S.fatigue) }; });
+    await p.okAll();
+    check('registro de sueño baja fatiga y completa misiones', l.sleep === 8 && l.done && l.fat <= 36, JSON.stringify(l));
+    await p.goto(URL + '?sueno=6,5&pasos=12000');
+    await p.okAll();
+    const u = await p.evaluate(() => ({ s: S.log[today()].sleep, st: S.log[today()].steps, clean: location.search === '' }));
+    check('Atajos: datos por enlace y URL limpia', u.s === 6.5 && u.st === 12000 && u.clean, JSON.stringify(u));
+    check('copias automáticas diarias', await p.evaluate(() => snapshots().length >= 1));
+    const ch = await p.evaluate(() => { S.statHist = [{ w: '2026-01-05', level: 30, stats: { str: 30, vit: 20, agi: 20, int: 10, per: 10 } }, { w: '2026-01-12', level: 31, stats: { str: 33, vit: 21, agi: 22, int: 12, per: 11 } }]; return statsChart().includes('<polyline'); });
+    check('gráfico de atributos', ch);
+    const cr = await p.evaluate(() => chronicle());
+    check('crónica anual con números reales', cr.daily > 0 && cr.routines > 0, JSON.stringify(cr));
+    const sto = await p.evaluate(() => { save(); const sl = S.story.sl; S.theme = 'varka'; save(); return { sl, vk: S.story.vk, n: STORY_SL.length + STORY_VK.length }; });
+    await p.okAll();
+    check('historia por capítulos en ambos temas', sto.sl >= 5 && sto.vk >= 5 && sto.n === 20, JSON.stringify(sto));
+    const bk = await p.evaluate(() => { S.backupAt = null; return enginePlan().list.concat(engineCandidates()).some((x) => x.id === 'backup'); });
+    check('recordatorio de copia cuando nunca se respaldó', bk);
+    check('sin errores (vida y datos)', p.errors.length === 0, p.errors.join(' | '));
+    await p.context().close();
+  }
+
   // 12. Unreadable storage is never overwritten
   {
     const ctx = await browser.newContext();
