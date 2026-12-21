@@ -238,3 +238,100 @@ body.varka.sumeru:not(.penalty) #tabs { background: rgba(11, 20, 8, 0.96); }
 body.varka.sumeru:not(.penalty) .seg button.on { background: rgba(143, 207, 90, .18); }
 body.varka.sumeru:not(.penalty) input, body.varka.sumeru:not(.penalty) select, body.varka.sumeru:not(.penalty) textarea { background: #142410; }
 body.varka.sumeru:not(.penalty) .bar { background: #142410; border-color: rgba(143, 207, 90, .4); }
+
+/* ================= ASCENSION v2 ================= */
+
+/* Skill tree — Solo Leveling: holographic hexagons over a scan grid */
+.tree-map { position: relative; height: 400px; margin: 10px 0 6px; border: 1px solid rgba(63,182,255,.25); border-radius: 6px; overflow: hidden;
+  background: linear-gradient(rgba(63,182,255,.06) 1px, transparent 1px) 0 0 / 100% 22px, linear-gradient(90deg, rgba(63,182,255,.05) 1px, transparent 1px) 0 0 / 22px 100%,
+  radial-gradient(ellipse at center, rgba(63,182,255,.10), transparent 70%); }
+.tree-map::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 0%, rgba(139,233,255,.08) 50%, transparent 100%);
+  height: 30%; animation: scan 5s linear infinite; }
+@keyframes scan { from { transform: translateY(-100%); } to { transform: translateY(340%); } }
+.tree-map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tree-map line { stroke: rgba(127,163,192,.35); stroke-width: .6; stroke-dasharray: 1.5 1.5; vector-effect: non-scaling-stroke; }
+.tree-map line.on { stroke: var(--accent); stroke-dasharray: none; stroke-width: 2; filter: drop-shadow(0 0 3px var(--glow)); }
+.tree-map line.dead { opacity: .15; }
+.tnode { position: absolute; width: 46px; height: 46px; transform: translate(-50%, -50%); padding: 0; border: 0; z-index: 2;
+  clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); background: #0a1a30; color: var(--muted);
+  display: grid; place-items: center; font-size: 18px; }
+.tnode::before { content: ""; position: absolute; inset: 2px; clip-path: inherit; background: #081426; z-index: -1; }
+.tnode { background: rgba(127,163,192,.45); }
+.tnode.st-locked, .tnode.st-blocked { opacity: .35; }
+.tnode.st-awaken { background: rgba(63,182,255,.55); }
+.tnode.st-awake { background: var(--gold); color: var(--gold); }
+.tnode.st-ready { background: var(--accent); color: var(--accent); animation: tpulse 1.6s ease-in-out infinite; }
+.tnode.st-on { background: var(--line); color: #eaffff; filter: drop-shadow(0 0 8px var(--glow)); }
+.tnode.st-on::before { background: radial-gradient(circle, rgba(63,182,255,.55), #0b2340 75%); }
+.tnode.k-ultimate { width: 58px; height: 58px; font-size: 22px; }
+.tnode.k-ultimate.st-on { background: var(--purple); filter: drop-shadow(0 0 12px var(--purple)); }
+.tnode.k-ultimate.st-on::before { background: radial-gradient(circle, rgba(180,140,255,.6), #1c1035 75%); }
+.tnode.sel { outline: none; filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 10px var(--accent)); }
+.tnode .tmx { position: absolute; bottom: 4px; font-size: 9px; color: var(--gold); letter-spacing: 0; }
+@keyframes tpulse { 50% { filter: drop-shadow(0 0 10px var(--accent)); } }
+.tlabel { position: absolute; transform: translate(-50%, 30px); font-size: 11px; line-height: 1.1; text-align: center; width: 92px; color: var(--muted); pointer-events: none; z-index: 1; text-shadow: 0 1px 2px #000; }
+.tlabel.st-on { color: var(--text); }
+.tlabel.st-ready { color: var(--accent); }
+.tdetail { border: 1px solid rgba(63,182,255,.35); border-radius: 6px; padding: 10px 12px; background: rgba(6,16,32,.6); }
+.tnature { font-size: 12px; padding: 1px 6px; border-radius: 3px; border: 1px solid; }
+.tnature.real { color: var(--accent); border-color: var(--accent); }
+.tnature.super { color: var(--purple); border-color: var(--purple); }
+.tseg button { padding: 8px 2px; font-size: 14px; }
+.tree-syn .tsyn { width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px dashed rgba(63,182,255,.25); color: inherit; }
+.tree-syn .tsyn.sel { background: rgba(63,182,255,.08); }
+.tree-syn .tsyn.st-on b { color: var(--accent); }
+.ttrial { margin-top: 6px; }
+
+/* Skill tree — Mondstadt: a star chart with gold rings and Anemo glow */
+body.varka .tree-map { border-color: rgba(232,196,106,.3);
+  background: radial-gradient(1px 1px at 12% 18%, #fff8 50%, transparent), radial-gradient(1px 1px at 78% 12%, #fff6 50%, transparent),
+  radial-gradient(1.5px 1.5px at 64% 66%, #fff7 50%, transparent), radial-gradient(1px 1px at 30% 82%, #fff5 50%, transparent),
+  radial-gradient(1px 1px at 90% 44%, #fff6 50%, transparent), radial-gradient(ellipse at center, rgba(79,209,180,.14), rgba(6,17,15,.2) 70%); }
+body.varka .tree-map::after { display: none; }
+body.varka .tree-map line { stroke: rgba(232,196,106,.35); }
+body.varka .tree-map line.on { stroke: #e8c46a; filter: drop-shadow(0 0 3px rgba(232,196,106,.7)); }
+body.varka .tnode { clip-path: none; border-radius: 50%; background: radial-gradient(circle, #0d2a28 55%, rgba(232,196,106,.5) 57%, rgba(232,196,106,.5) 62%, transparent 64%); box-shadow: none; }
+body.varka .tnode::before { display: none; }
+body.varka .tnode.st-awaken { background: radial-gradient(circle, #0d2a28 55%, #4fd1b4 57%, #4fd1b4 62%, transparent 64%); }
+body.varka .tnode.st-awake { background: radial-gradient(circle, #2a2410 55%, #e8c46a 57%, #e8c46a 62%, transparent 64%); }
+body.varka .tnode.st-ready { background: radial-gradient(circle, #123a36 55%, #a8f5e2 57%, #a8f5e2 63%, transparent 65%); }
+body.varka .tnode.st-on { background: radial-gradient(circle, #fff1c9 0%, #e8c46a 40%, #8a6a1e 56%, #fff1c9 58%, #fff1c9 62%, transparent 64%); color: #2a1d05; filter: drop-shadow(0 0 8px rgba(232,196,106,.8)); }
+body.varka .tnode.k-ultimate.st-on { background: radial-gradient(circle, #ffffff 0%, #a8f5e2 35%, #1f8f7a 56%, #fff1c9 58%, #e8c46a 63%, transparent 65%); filter: drop-shadow(0 0 14px #4fd1b4); }
+body.varka .tdetail { border-color: rgba(232,196,106,.35); background: rgba(8,24,22,.6); }
+body.varka .tnature.super { color: #e8c46a; border-color: #e8c46a; }
+body.varka .tlabel { font-family: Georgia, "Times New Roman", serif; font-size: 10.5px; }
+
+/* Engine + analysis */
+.engine-win { padding-top: 14px; }
+.eng-item { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px dashed rgba(63,182,255,.25); font-size: 15px; }
+.eng-item:last-child { border-bottom: 0; }
+.eng-item.must .eng-n { border-color: var(--red); color: var(--red); }
+.eng-n { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 3px; font-weight: 700; font-size: 13px; }
+body.varka .eng-n { border-radius: 50%; }
+.eng-body { flex: 1; line-height: 1.25; }
+.ai-goal { padding: 6px 0; border-bottom: 1px dashed rgba(63,182,255,.2); }
+.ai-goal.done { opacity: .7; }
+.ai-note { padding: 8px 0 8px 10px; border-left: 2px solid var(--line); margin: 6px 0; }
+.ai-note .btn { margin-top: 4px; }
+.quote-win p { font-size: 16px; }
+
+/* Domain portal */
+.dom-row { border-bottom: 1px dashed rgba(63,182,255,.25); }
+.dom-row:last-of-type { border-bottom: 0; }
+.dom-head { width: 100%; display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 8px 0; text-align: left; }
+.dom-head .info { flex: 1; }
+.dom-head .desc { color: var(--muted); font-size: 13px; }
+.dom-ico { font-size: 22px; width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 4px; background: rgba(63,182,255,.08); }
+body.varka .dom-ico { border-radius: 50%; }
+.dom-row.blocked .dom-ico { opacity: .45; }
+.dom-body { padding: 0 0 10px 46px; }
+
+/* Name auras (season cosmetics) */
+.aura { font-weight: 700; }
+.aura.aura_cyan { color: #8be9ff; text-shadow: 0 0 10px #3fb6ff; }
+.aura.aura_violet { color: #d2bbff; text-shadow: 0 0 10px #7a4dff; }
+.aura.aura_crimson { color: #ffb0b8; text-shadow: 0 0 10px #ff3355; }
+.aura.aura_gold { color: #fff1c9; text-shadow: 0 0 8px #ffd36b, 0 0 18px #ffb300; }
+body.varka .aura.aura_cyan { color: #c8fff1; text-shadow: 0 0 10px #4fd1b4; }
+body.varka .aura.aura_violet { color: #e5c9ff; text-shadow: 0 0 10px #a35cff; }
+body.varka .aura.aura_crimson { color: #ffcfa8; text-shadow: 0 0 10px #ff6a2b; }

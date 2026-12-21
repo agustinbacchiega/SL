@@ -288,15 +288,16 @@ function saveJournal(el, final) {
   if (!j.text && j.mood == null) delete S.journal[d];
   clearTimeout(journalTimer);
   // While typing, write straight to storage: save() could pop an achievement over the keyboard.
-  if (!final) { journalTimer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } }, 600); return; }
+  if (!final) { journalTimer = setTimeout(() => { writeState(); }, 600); return; }
   // XP only for today's entry, once, when the user finishes writing (on blur).
   if (final && d === today() && j.text.trim().length >= 10 && !j.xp) {
     j.xp = true;
-    const harav = akaOn() && S.aka && S.aka.darshan === 'haravatat';
-    const xp = gainXP(harav ? 30 : 15);
+    const harav = darshanOn('haravatat');
+    const xp = gainXP(harav ? 30 : 15, 'journal');
     if (harav) addCredits(10);
     gainProto(5);
-    hitBoss('journal');
+    hitBoss('journal', 'int');
+    masteryEvent('journal', 'int', 2);
     notify('Diario', `Entrada del diario guardada.\n\nXP +${xp}`);
   }
   save();
@@ -320,7 +321,9 @@ function viewDay(d) {
   if (L.seminar) rows.push(`🎓 Seminario: ${esc(L.seminar)}`);
   if (L.thesis) rows.push(`📜 Tesis defendida: ${esc(L.thesis)}`);
   if (L.boss) rows.push(`👑 Jefe semanal derrotado: ${L.boss}`);
-  if (L.dungeon) rows.push(`⚔ Mazmorra despejada: ${L.dungeon}`);
+  if (L.doms && L.doms.length) L.doms.forEach((n) => rows.push(`⚔ Mazmorra despejada: ${esc(n)}`));
+  else if (L.dungeon) rows.push(`⚔ Mazmorra despejada: ${L.dungeon}`);
+  if (L.comm) rows.push(`✓ ${TT('Misiones menores', 'Encargos')}: ${L.comm} / 4`);
   if (L.penalty) rows.push(L.survived ? '☠ Zona de Castigo: sobreviviste' : '☠ Zona de Castigo');
   if (L.timer) rows.push(`⏱ Tiempo entrenado: ${fmt(L.timer)}`);
   if (L.weight) rows.push(`⚖ Peso: ${L.weight} kg`);
@@ -356,7 +359,7 @@ function viewStatus() {
     <div class="row">
       <div><div class="big-level">${S.level}</div><div class="label">Nivel</div></div>
       <div style="text-align:right">
-        <div><span class="label">Nombre:</span> <span class="${cons() >= 6 ? 'c6-name' : ''}">${esc(S.name)}</span></div>
+        <div><span class="label">Nombre:</span> <span class="${cons() >= 6 ? 'c6-name' : ''} ${nameClass()}">${esc(S.name)}</span></div>
         <div><span class="label">Clase:</span> ${S.job}</div>
         <div><span class="label">Título:</span> ${t}</div>
         <div><span class="label">Rango:</span> <span class="rank">${rank()}</span></div>
@@ -381,6 +384,8 @@ function viewStatus() {
     ${S.shadows.length ? `<div class="row"><span class="label">Ejército de sombras</span><b style="color:var(--purple)">${S.shadows.length}</b></div>` : ''}
   </div>
   <button class="btn block" id="card" style="margin:-4px 0 16px">🪪 Tarjeta de cazador</button>
+  ${viewAnalysis()}
+  ${viewTree()}
   ${viewConstellation()}
   ${viewCalendar()}
   ${fold('progress', 'Constancia, peso y récords', viewProgress())}
@@ -415,15 +420,15 @@ function viewQuests() {
         ${S.penalty.taskDone ? '<span class="check">✔</span>' : '<button class="btn small danger" id="ptaskDone">Hecho</button>'}</div>
       <p class="muted center" style="font-size:14px">Para sobrevivir: cumplí el tiempo sin usar esas apps y hacé el ejercicio de castigo.</p>
       ${!S.penalty.until ? '<button class="btn block danger" id="survive">He sobrevivido</button>' : ''}
+      ${fxOn('penaltyRoutine') && !S.penalty.taskDone && routinesTodayCount() > 0 ? '<button class="btn block" id="ptaskRoutine">Usar la rutina de hoy como ejercicio de castigo</button>' : ''}
       ${hasSkill('Sigilo') ? `<button class="btn block" id="stealth" ${S.mp < 100 || (S.stealthUsed && Date.now() - S.stealthUsed < 7 * 864e5) ? 'disabled' : ''}>Usar [Sigilo] (100 MP, 1/semana)</button>` : ''}
     </div>`;
   }
-  if (S.theme === 'varka') {
-    html += `<div class="win"><div class="win-title">Carta del Gran Maestro</div>
-      <p style="font-style:italic;margin-top:0">"${letterOfDay()}"</p>
-      <p class="muted" style="text-align:right;margin:0">— Varka, desde la expedición</p></div>`;
-  }
-  html += `<div class="win"><div class="win-title">Misión Diaria</div>
+  html += `<div class="win quote-win"><div class="win-title">${TT('Mensaje del Sistema', 'Carta del Gran Maestro')}</div>
+    <p style="font-style:italic;margin-top:0">"${letterOfDay()}"</p>
+    <p class="muted" style="text-align:right;margin:0">${TT('— El Sistema', '— Varka, desde la expedición')}</p></div>`;
+  html += viewEngine();
+  html += `<div class="win" id="dailyq"><div class="win-title">Misión Diaria</div>
     ${pausedOn(today()) ? '<p class="center" style="margin-top:0;font-size:15px;color:var(--accent)">⏸ Modo pausa: hoy no hay castigo</p>' : ''}
     ${gmOn() ? '<p class="center gold" style="margin-top:0;font-size:15px">⚜ Régimen del Gran Maestro: objetivos ×1,5</p>' : ''}
     ${isDeload() ? '<p class="center gold" style="margin-top:0;font-size:15px">Semana de descarga: objetivos −30%</p>' : ''}
@@ -463,35 +468,12 @@ function viewQuests() {
       <p class="center">Completar el DOBLE de la misión diaria en un solo día.</p>
       <button class="btn block" id="jobAccept">Aceptar misión</button></div>`;
   }
-  if (S.daily.dungeon) {
-    const d = S.daily.dungeon;
-    if (!d.steps) {
-      html += `<div class="win"><div class="win-title">Mazmorra Instantánea</div>
-        <p class="center"><b>${d.name}</b><br>${d.task}<br><span class="muted">Recompensa: ${d.xp} XP</span></p>
-        ${d.done ? '<p class="center" style="color:var(--accent)">✔ Despejada</p>' : '<button class="btn block" id="dungeon">Mazmorra despejada</button>'}</div>`;
-    } else {
-      const wavesDone = d.steps.slice(0, -1).every((st) => st.done);
-      html += `<div class="win"><div class="win-title">Mazmorra Instantánea</div>
-        <p class="center" style="margin-top:0"><b>${d.name}</b><br><span class="muted">Recompensa: ${d.xp} XP</span></p>
-        ${d.steps.map((st, i) => {
-          const isBoss = i === d.steps.length - 1;
-          const locked = isBoss && !wavesDone;
-          const running = d.run && d.run.i === i;
-          return `<div class="goal ${st.done ? 'done' : ''}" style="${locked ? 'opacity:.35' : ''}">
-            <span class="name">${isBoss ? `<b class="red">JEFE: ${d.boss}</b><br>` : `<span class="label">Oleada ${i + 1}</span><br>`}${locked ? '???' : stepText(st)}</span>
-            ${st.done ? '<span class="check">✔</span>' : locked ? '' : running
-              ? `<span class="timer" id="drun">${fmtMin(Math.ceil((d.run.end - Date.now()) / 1000))}</span>`
-              : st.unit === 'sec' ? `<button class="btn small" data-dstart="${i}">⏱ Iniciar</button>` : `<button class="btn small" data-dstep="${i}">Hecho</button>`}
-          </div>`;
-        }).join('')}
-        ${d.done ? '<p class="center" style="color:var(--accent)">✔ Mazmorra despejada</p>' : ''}</div>`;
-    }
-  }
+  html += viewDomainActive();
   html += viewEvent();
   html += viewBoss();
   html += viewCommissions();
   html += viewWeeklyRequest();
-  html += `<div class="win"><div class="win-title">Misiones Secundarias</div>
+  html += `<div class="win" id="sideq"><div class="win-title">Misiones Secundarias</div>
     ${S.side.length ? '' : '<p class="muted center">Sin misiones. Agregalas en Sistema.</p>'}
     ${S.side.map((q) => `<div class="goal ${q.done === today() ? 'done' : ''}">
       <span class="name">${esc(q.name)} <span class="tag">${STATS[q.stat][1]}</span></span>
@@ -499,6 +481,7 @@ function viewQuests() {
       ${q.done === today() ? '<span class="check">✔</span>' : `<button class="btn small" data-side="${q.id}">Hecho</button>`}
     </div>`).join('')}
   </div>`;
+  html += viewPortal();
   return html;
 }
 
@@ -507,16 +490,17 @@ function viewInventory() {
   return `${viewSeason()}<div class="win"><div class="win-title">Inventario</div>
     ${owned.length ? owned.map(([id, n]) => `<div class="item"><div class="ico">${itemIco(id)}</div>
       <div class="info"><b>${ITEMS[id].name}</b> ×${n}<div class="desc">${ITEMS[id].desc}</div></div>
-      <button class="btn small" data-use="${id}">${id === 'box' ? 'Abrir' : 'Usar'}</button></div>`).join('')
+      <button class="btn small" data-use="${id}">${id === 'box' ? 'Abrir' : id === 'key' ? 'Portal' : 'Usar'}</button></div>`).join('')
       : '<p class="muted center">Vacío.</p>'}
   </div>
+  ${viewCosmetics()}
   ${fold('ach', `${Object.values(S.ach || {}).reduce((a, n) => a + n, 0)} de ${visibleAch().reduce((a, x) => a + x[3].length, 0)}`, viewAchievements())}
   ${fold('titles', `${S.titles.length} desbloqueado${S.titles.length === 1 ? '' : 's'}`, `<div class="win"><div class="win-title">Títulos</div>
     ${Object.entries(TITLES).map(([id, t]) => {
       const has = S.titles.includes(id);
       return `<div class="item" style="${has ? '' : 'opacity:.6'}"><div class="info">
-        <b>${has || !t.secret ? t.name : '???'}</b>${has ? '' : ' 🔒'}${S.title === id ? '<span class="tag">Equipado</span>' : ''}
-        <div class="desc">${has ? `${t.desc}<br>Efecto: ${t.bonus}` : t.secret ? 'Misión secreta.' : `Requisito: ${t.desc}<br>Efecto: ${t.bonus}`}</div></div>
+        <b>${has || !t.secret || fxOn('revealTitles') ? t.name : '???'}</b>${has ? '' : ' 🔒'}${S.title === id ? '<span class="tag">Equipado</span>' : ''}
+        <div class="desc">${has ? `${t.desc}<br>Efecto: ${t.bonus}` : t.secret && !fxOn('revealTitles') ? 'Misión secreta.' : `Requisito: ${t.desc}<br>Efecto: ${t.bonus}`}</div></div>
         ${has ? `<button class="btn small" data-title="${id}">${S.title === id ? 'Quitar' : 'Equipar'}</button>` : ''}</div>`;
     }).join('')}
   </div>`)}`;
@@ -525,7 +509,7 @@ function viewInventory() {
 function viewShop() {
   return `<div class="win"><div class="win-title">Tienda</div>
     <div class="row" style="margin-bottom:8px"><span class="label">Oro disponible</span><b class="gold">${S.gold.toLocaleString('es')}</b></div>
-    ${Object.entries(ITEMS).filter(([, it]) => !it.varka || S.theme === 'varka').map(([id, it]) => `<div class="item"><div class="ico">${itemIco(id)}</div>
+    ${Object.entries(ITEMS).filter(([, it]) => !it.noShop && (!it.varka || S.theme === 'varka')).map(([id, it]) => `<div class="item"><div class="ico">${itemIco(id)}</div>
       <div class="info"><b>${it.name}</b><div class="desc">${it.desc}</div></div>
       <button class="btn small" data-buy="${id}" ${S.gold < priceOf(id) ? 'disabled' : ''}>${priceOf(id) < it.price ? `<s style="opacity:.6">${it.price}</s> ` : ''}${priceOf(id)} ${coin()}</button></div>`).join('')}
   </div>`;
@@ -563,7 +547,7 @@ function viewMore() {
     <button class="btn block" id="sqAdd">Agregar</button>
     ${S.side.map((q) => `<div class="goal"><span class="name">${esc(q.name)}</span><button class="btn small danger" data-del="${q.id}">✕</button></div>`).join('')}
   </div>
-  ${fold('pause', S.pause && pausedOn(today()) ? 'Activo' : `${PAUSE_PER_MONTH - pauseUsed()} días disponibles`, viewPause(), false, !!(S.pause && pausedOn(today())))}
+  ${fold('pause', S.pause && pausedOn(today()) ? 'Activo' : `${pausePerMonth() - pauseUsed()} días disponibles`, viewPause(), false, !!(S.pause && pausedOn(today())))}
   <div class="win"><div class="win-title" data-secret>Sistema</div>
     ${S.themeUnlocked ? `<div class="row" style="margin-bottom:8px"><span>Tema</span>
       <select id="theme" style="width:auto"><option value="sl" ${S.theme === 'sl' ? 'selected' : ''}>Solo Leveling</option>

@@ -58,30 +58,21 @@ function dayLog(d = logDay || today()) {
 }
 const pushUnique = (arr, v) => { if (!arr.includes(v)) arr.push(v); return arr; };
 
+let talentGained = false;
 function gainXP(base, source) {
   let mult = 1;
   if (S.hp < maxHP() * 0.3 && hasSkill('Tenacidad')) mult += 0.5;
-  if (source === 'daily' && titleIs('early')) mult += 0.1;
-  if (source === 'daily' && titleIs('iron')) mult += 0.15;
-  if (source === 'dungeon' && titleIs('wolf')) mult += 0.4;
-  if (source === 'side' && titleIs('beyond')) mult += 0.25;
+  // Titles whose effect is XP (capstones). The rest have unique effects (TITLE_FX).
   if (titleIs('monarch')) mult += 0.25;
   if (titleIs('body')) mult += 0.1;
-  if (source === 'dungeon' && titleIs('red')) mult += 0.2;
-  if (titleIs('double')) mult += 0.15;
   if (titleIs('legend')) mult += 0.2;
-  if (titleIs('srank')) mult += 0.1;
-  if (titleIs('season')) mult += 0.05;
   if (source === 'study' && titleIs('thesis')) mult += 0.1;
-  if (source === 'study' && ['escriba', 'luz', 'guardabosques', 'estrellas', 'rosa', 'testigo'].includes(S.title)) mult += 0.15;
+  if (source) mult += fx('xp:' + source);
   if (source === 'daily' && cons() >= 1) mult += 0.15;
   if (cons() >= 6) mult += 0.1;
   if (titleIs('gm')) mult += 0.1;
   if (gmOn() && ['daily', 'routine', 'dungeon'].includes(source)) mult += 0.5;
   mult += gearBonus().xp;
-  if (source === 'routine' && titleIs('disciplined')) mult += 0.25;
-  if (source === 'emergency' && titleIs('responder')) mult += 0.5;
-  if (source === 'test' && ['fist', 'legs', 'wall', 'engine', 'wind'].includes(S.title)) mult += 0.25;
   if (S.event && S.event.type === 'blessing' && S.event.date === today()) mult += 0.5;
   const xp = Math.round(base * mult);
   S.xp += xp;
@@ -92,10 +83,12 @@ function gainXP(base, source) {
     S.level++; ups++;
     S.ap += apPerLevel();
     gainProto(50);
+    if (S.level % 3 === 0) talentGained = true;
   }
   if (ups) {
     S.hp = maxHP(); S.mp = maxMP(); S.fatigue = 0;
-    notify('Notificación', `¡Subiste de nivel!\n\nNivel ${S.level - ups} → <b>${S.level}</b>\nPuntos de habilidad +${ups * apPerLevel()}\n\nHP, MP y Fatiga restaurados.`);
+    notify('Notificación', `¡Subiste de nivel!\n\nNivel ${S.level - ups} → <b>${S.level}</b>\nPuntos de habilidad +${ups * apPerLevel()}${talentGained ? `\nPuntos de talento disponibles: ${tpFree()}` : ''}\n\nHP, MP y Fatiga restaurados.`);
+    talentGained = false;
     SKILLS.forEach((sk) => {
       if (!sk.job && sk.lv > S.level - ups && sk.lv <= S.level && S.equipped && S.equipped.length < maxSlots()) S.equipped.push(sk.name);
       if (!sk.job && sk.lv > S.level - ups && sk.lv <= S.level)
@@ -111,7 +104,7 @@ function gainXP(base, source) {
 }
 
 function gainGold(n) {
-  const g = Math.round(n * (1 + (titleIs('demon') ? 0.5 : 0) + (titleIs('conqueror') ? 0.25 : 0) + (hasSkill('Autoridad del Gobernante') ? 0.2 : 0) + gearBonus().gold));
+  const g = Math.round(n * (1 + gearBonus().gold));
   S.gold += g;
   return g;
 }
@@ -130,7 +123,7 @@ function logExercise(k, amount) {
   const p = S.daily.progress;
   p[k] = Math.max(0, Math.round((p[k] + amount) * 10) / 10);
   dayLog().progress = { ...p };
-  if (amount > 0) S.fatigue = Math.min(100, S.fatigue + (k === 'run' ? amount * 4 : amount * 0.15));
+  if (amount > 0) S.fatigue = Math.min(100, S.fatigue + (k === 'run' ? amount * 4 : amount * 0.15) * fatGainMult());
 
   // Beyond limits / job change: double every target
   const doubled = Object.keys(S.targets).every((x) => p[x] >= tgt(x) * 2);
@@ -138,7 +131,7 @@ function logExercise(k, amount) {
     S.daily.secret = true;
     dayLog().secret = true;
     gainProto(20);
-    hitBoss('secret');
+    for (let i = 0; i < (fxOn('secretX') ? 3 : 1); i++) hitBoss('secret');
     const xp = gainXP(150 + S.level * 5, 'daily');
     const g = gainGold(200);
     addItem('box');
@@ -156,7 +149,10 @@ function claimDaily() {
   gainProto(60);
   dayLog().daily = true;
   gmPerfectWeek();
+  dayLog().claimH = new Date().getHours();
   hitBoss('daily');
+  masteryEvent('daily');
+  if (hasSkill('Sprint')) hitBoss('sprint');
   S.totalDaily++;
   S.streak++;
   S.bestStreak = Math.max(S.bestStreak, S.streak);
@@ -164,8 +160,7 @@ function claimDaily() {
   S.hp = maxHP(); S.mp = maxMP(); S.fatigue = 0;
   S.ap += 3;
   addItem('box');
-  let runBonus = hasSkill('Sprint') ? Math.round(S.targets.run * 10 * 0.1) : 0;
-  const xp = gainXP(200 + Math.min(S.streak, 30) * 5 + runBonus, 'daily');
+  const xp = gainXP(200 + Math.min(S.streak, 30) * 5, 'daily');
   const g = gainGold(100);
   let extra = '';
   if (S.job !== 'Ninguno') {
@@ -220,23 +215,24 @@ function rollover() {
   if (missed && S.awakened && S.daily.date && pausedOn(S.daily.date)) {
     dayLog(S.daily.date).paused = true;
     S.daily = freshDaily(t);
-  } else if (missed && S.awakened && S.daily.date && consShield()) {
+  } else if (missed && S.awakened && S.daily.date && (consShield() || treeGuard())) {
     dayLog(S.daily.date).shielded = true;
     S.daily = freshDaily(t);
   } else if (missed && S.awakened && S.daily.date) {
-    S.streak = 0;
+    S.streak = halfStreak(S.streak);
     gmMissed();
     dayLog(t).penalty = true;
-    S.penalty = { date: t, until: Date.now() + S.block.hours * 3.6e6, taskDone: false };
-    const loss = Math.round(maxHP() * (titleIs('overcame') ? 0.25 : 0.5));
+    const hours = penaltyHours();
+    S.penalty = { date: t, until: Date.now() + hours * 3.6e6, taskDone: false };
+    const loss = Math.round(maxHP() * (titleIs('overcame') ? 0.25 : 0.5) * Math.max(0.3, 1 - fx('penaltyHP')));
     S.hp = Math.max(1, S.hp - loss);
     S.daily = freshDaily(t);
-    notify('ADVERTENCIA', `No has completado la misión diaria.\n\nSerás transportado a la <b>Zona de Castigo</b>.\n\n[Misión de Castigo: Sobrevivir]\nDuración: ${S.block.hours} h\nApps prohibidas: ${esc(S.block.apps || 'ninguna')}\nHP -${loss}`,
+    notify('ADVERTENCIA', `No has completado la misión diaria.\n\nSerás transportado a la <b>Zona de Castigo</b>.\n\n[Misión de Castigo: Sobrevivir]\nDuración: ${hours} h\nApps prohibidas: ${esc(S.block.apps || 'ninguna')}\nHP -${loss}`,
       { danger: true, ok: S.block.mode === 'none' ? 'Entendido' : 'Entrar y activar bloqueo', onOk: () => activateBlock() });
   } else {
     S.daily = freshDaily(t);
   }
-  if (S.awakened) notify('Misión Diaria', 'La misión diaria [Entrenamiento de fuerza] ha llegado.' + (S.theme === 'varka' ? `\n\nCarta del Gran Maestro:\n<i>"${letterOfDay()}"</i>` : ''));
+  if (S.awakened) notify('Misión Diaria', 'La misión diaria [Entrenamiento de fuerza] ha llegado.' + `\n\n${TT('Mensaje del Sistema', 'Carta del Gran Maestro')}:\n<i>"${letterOfDay()}"</i>`);
   save();
   return true;
 }
@@ -269,10 +265,12 @@ function useItem(id) {
   if (!S.inventory[id]) return;
   S.inventory[id]--;
   if (id === 'box') {
-    const pool = hasSkill('Fortuna')
-      ? ['hp', 'mp', 'fat', 'key', 'key', 'key', 'gold', 'gold', 'stone', 'stone']
-      : ['hp', 'hp', 'mp', 'fat', 'fat', 'key', 'key', 'gold', 'gold', 'gold', 'stone'];
-    const r = pool[Math.floor(Math.random() * pool.length)];
+    const lucky = hasSkill('Fortuna') || fxOn('boxLuck');
+    const pool = lucky
+      ? ['hp', 'mp', 'fat', 'key', 'key', 'key', 'gold', 'gold', 'stone', 'stone', 'tonic']
+      : ['hp', 'hp', 'mp', 'fat', 'fat', 'key', 'key', 'gold', 'gold', 'gold', 'stone', 'tonic'];
+    let r = pool[Math.floor(Math.random() * pool.length)];
+    if (r === 'key' && keys() >= KEY_SOFT_CAP) r = 'gold';
     if (r === 'gold') {
       const g = gainGold(100 + Math.floor(Math.random() * 400));
       notify('Caja Aleatoria', `Has obtenido:\n<span class="gold">${g} de oro</span>`);
@@ -285,57 +283,44 @@ function useItem(id) {
   else if (id === 'fat') { S.fatigue = 0; notify('Notificación', 'Fatiga: 0'); }
   else if (id === 'stone') { S.ap += 1; notify('Notificación', 'Puntos de habilidad +1'); }
   else if (id === 'capsule') { aka().capsule = true; notify('Akademiya', 'Cápsula de Conocimiento activada.\nTu próxima sesión de estudio rinde el doble.'); }
-  else if (id === 'key') {
-    if (S.daily.dungeon) { addItem('key'); notify('Notificación', 'Ya hay una mazmorra abierta hoy.'); }
-    else {
-      const tier = Math.min(DUNGEONS.length - 1, Math.floor(S.dungeons / 3));
-      const nd = (S.daily.dungeon = makeDungeon(tier));
-      const intro = { normal: '', red: '⚠ ¡Es una <b>Puerta Roja</b>! No hay salida hasta derrotar al jefe.\n\n', double: '⚠⚠ Algo no está bien... Esta es una <b>Mazmorra Doble</b>.\n\n' }[nd.variant];
-      notify('Mazmorra Instantánea', `${intro}Has entrado a: <b>${nd.name}</b>\n\nDerrota ${nd.steps.length - 1} oleadas y al jefe:\n<b>${nd.boss}</b>\n\nRecompensa: ${nd.xp} XP\nEstá en la pestaña Misiones.`, { danger: nd.variant !== 'normal' });
-    }
-  }
+  else if (id === 'key') { addItem('key'); return goPortal(); }
+  else if (id === 'tonic') { addItem('tonic'); tab = 'status'; S.folds = S.folds || {}; S.folds.tree = true; render(); notify(ITEMS.tonic.name, 'Elegí una habilidad desbloqueada en el árbol y usá el elixir desde su detalle.'); return; }
   save(); render();
 }
 
-function clearDungeon() {
-  const d = S.daily.dungeon;
-  if (!d || d.done) return;
-  d.done = true;
-  S.dungeons++;
-  dayLog().dungeon = d.boss || d.name;
-  gainProto(40);
-  hitBoss('dungeon');
-  const xp = gainXP(d.xp, 'dungeon');
-  const g = gainGold(150);
-  let msg = `${d.boss ? `Has derrotado a <b>${d.boss}</b>.\n` : ''}Has despejado la mazmorra.\n\nXP +${xp}  ·  Oro +${g}`;
-  if (hasSkill('Sed de Sangre')) { addItem('box'); msg += '\nCaja Aleatoria ×1'; }
-  if (d.boss && Math.random() < 0.25) { addItem('key'); msg += '\n🗝️ Botín del jefe: Llave de Mazmorra'; }
-  notify('Mazmorra Despejada', msg);
-  if (d.variant === 'red') unlockTitle('red');
-  if (d.variant === 'double') { addItem('stone'); notify('Notificación', 'Has sobrevivido a la Mazmorra Doble.\n\nRecompensa especial: 💠 Piedra Rúnica'); unlockTitle('double'); }
-  if (S.dungeons >= 3) unlockTitle('wolf');
-  save(); render();
-}
-
-function dungeonStep(i) {
-  const d = S.daily.dungeon;
-  if (!d || !d.steps || d.steps[i].done) return;
-  d.steps[i].done = true;
-  d.run = null;
-  if (d.steps.every((st) => st.done)) return clearDungeon();
-  if (i === d.steps.length - 2) notify('Notificación', `Oleadas despejadas.\n\nEl jefe <b>${d.boss}</b> ha aparecido.`, { danger: true });
-  save(); render();
-}
+// clearDungeon / dungeonStep live in 12-domains.js (domain types, retreat, endless waves).
 
 function completeSide(q) {
   if (q.done === today()) return;
   q.done = today();
   S.sideDone = (S.sideDone || 0) + 1;
-  hitBoss('side');
+  hitBoss(hasSkill('Daga Mortal') ? 'sideDagger' : 'side', q.stat);
+  masteryEvent('side', q.stat);
   dayLog().side = pushUnique(dayLog().side || [], q.name);
   const xp = gainXP(q.xp, 'side');
-  let g = 0;
-  if (hasSkill('Daga Mortal')) g = gainGold(10);
-  notify('Misión Completada', `[${q.name}]\n\nXP +${xp}${g ? `  ·  Oro +${g}` : ''}`);
+  notify('Misión Completada', `[${q.name}]\n\nXP +${xp}${hasSkill('Daga Mortal') ? '\n[Daga Mortal] Daño triple al jefe semanal' : ''}`);
   save(); render();
+}
+
+/* ================= v2 modifiers used above ================= */
+
+const fatGainMult = () => Math.max(0.3, 1 - Math.min(0.7, fx('fatGain')));
+const penaltyHours = () => Math.max(0.5, Math.round(S.block.hours * (1 - Math.min(0.75, fx('penaltyHours'))) * 2) / 2);
+
+// Voluntad Inquebrantable (title): once a month, a broken streak keeps half.
+function halfStreak(streak) {
+  if (fxOn('halfStreak') && streak >= 2 && S.tree.halfMonth !== today().slice(0, 7)) {
+    S.tree.halfMonth = today().slice(0, 7);
+    notify('Título', `<b>[${TITLES.iron.name}]</b>\n\nTu racha de ${streak} días no se pierde del todo: conservás ${Math.floor(streak / 2)}.`);
+    return Math.floor(streak / 2);
+  }
+  return 0;
+}
+
+// Cuerpo Inmortal (VIT ultimate): one missed day per month without penalty.
+function treeGuard() {
+  if (!fxOn('guard') || S.tree.guard === today().slice(0, 7)) return false;
+  S.tree.guard = today().slice(0, 7);
+  notify(TT('Árbol de Habilidades', 'Talentos'), `<b>[${nodeName(NODE.vitU)}]</b>\n\nNo completaste la misión diaria, pero tu cuerpo resistió.\nSin castigo y tu racha sigue intacta.\n\nSe recarga el mes que viene.`);
+  return true;
 }

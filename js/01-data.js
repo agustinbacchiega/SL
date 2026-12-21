@@ -34,56 +34,71 @@ const ITEMS = {
   capsule: { ico: '🧠', name: 'Cápsula de Conocimiento', desc: 'De la tienda de Dori: tu próxima sesión de estudio da el doble de créditos y XP.', price: 300, varka: true },
 };
 
-const ITEM_ICO_VARKA = { box: '🎁', hp: '🍗', mp: '🍎', fat: '🍵', key: '🗝️', stone: '📜' };
+ITEMS.tonic = { ico: '⚗️', name: 'Elixir de Maestría', desc: 'Suma 20 puntos de maestría a una habilidad del árbol que elijas.', price: 0, noShop: true };
+
+// Theme-dependent text: TT('Solo Leveling text', 'Favonius text').
+const TT = (sl, vk) => (S.theme === 'varka' ? vk : sl);
+
+const ITEM_ICO_VARKA = { box: '🎁', hp: '🍗', mp: '🍎', fat: '🍵', key: '🗝️', stone: '📜', tonic: '🧪' };
 const itemIco = (id) => (S.theme === 'varka' && ITEM_ICO_VARKA[id]) || ITEMS[id].ico;
 const coin = () => (S.theme === 'varka' ? '🪙' : 'G');
 
 const TITLES = {
   overcame: { name: 'El que Superó la Adversidad', desc: 'Sobreviviste a la Zona de Castigo.', bonus: 'HP perdido en castigos -50%' },
-  wolf: { name: 'Cazador de Lobos', desc: 'Despejaste 3 mazmorras instantáneas.', bonus: 'XP de mazmorras +40%' },
-  early: { name: 'Coraje del Débil', desc: 'Misión secreta: completar la misión diaria antes de las 7:00.', bonus: 'XP diaria +10%', secret: true },
-  iron: { name: 'Voluntad Inquebrantable', desc: '7 misiones diarias seguidas.', bonus: 'XP diaria +15%' },
-  demon: { name: 'Cazador de Demonios', desc: '30 misiones diarias seguidas.', bonus: 'Oro +50%' },
-  beyond: { name: 'El que Superó sus Límites', desc: 'Superaste el doble de los objetivos diarios en un día.', bonus: 'XP de misiones secundarias +25%' },
+  wolf: { name: 'Cazador de Lobos', desc: 'Despejaste 3 mazmorras instantáneas.', bonus: 'El jefe de cada mazmorra suelta una Caja Aleatoria garantizada' },
+  early: { name: 'Coraje del Débil', desc: 'Misión secreta: completar la misión diaria antes de las 7:00.', bonus: 'Las misiones de emergencia duran 1 h más', secret: true },
+  iron: { name: 'Voluntad Inquebrantable', desc: '7 misiones diarias seguidas.', bonus: 'Una vez por mes, si perdés la racha, conservás la mitad' },
+  demon: { name: 'Cazador de Demonios', desc: '30 misiones diarias seguidas.', bonus: 'Los castigos duran la mitad del tiempo' },
+  beyond: { name: 'El que Superó sus Límites', desc: 'Superaste el doble de los objetivos diarios en un día.', bonus: 'Superar los límites golpea al jefe y suma temporada ×3' },
   body: { name: 'Cuerpo Despertado', desc: 'Alcanzaste tu peso objetivo.', bonus: 'Todas las estadísticas se sienten más ligeras (XP +10%)' },
-  red: { name: 'Superviviente de la Puerta Roja', desc: 'Despejar una Puerta Roja (mazmorra rara).', bonus: 'XP de mazmorras +20%' },
-  double: { name: 'Elegido del Templo', desc: 'Sobreviviste a la Mazmorra Doble.', bonus: 'Toda la XP +15%', secret: true },
-  conqueror: { name: 'Conquistador de Mazmorras', desc: 'Despejar 25 mazmorras.', bonus: 'Oro +25%' },
-  disciplined: { name: 'Disciplinado', desc: 'Completar 50 rutinas.', bonus: 'XP de rutinas +25%' },
-  responder: { name: 'Respuesta Inmediata', desc: 'Superar 10 misiones de emergencia.', bonus: 'XP de emergencias +50%' },
+  red: { name: 'Superviviente de la Puerta Roja', desc: 'Despejar una Puerta Roja (mazmorra rara).', bonus: 'Una vez por semana podés forzar una Puerta Roja' },
+  double: { name: 'Elegido del Templo', desc: 'Sobreviviste a la Mazmorra Doble.', bonus: 'Revela la mazmorra secreta Ecos de Cartenon', secret: true },
+  conqueror: { name: 'Conquistador de Mazmorras', desc: 'Despejar 25 mazmorras.', bonus: 'Las mazmorras de 2 o más llaves cuestan 1 menos' },
+  disciplined: { name: 'Disciplinado', desc: 'Completar 50 rutinas.', bonus: 'Las rutinas dan el doble de maestría en el árbol' },
+  responder: { name: 'Respuesta Inmediata', desc: 'Superar 10 misiones de emergencia.', bonus: 'Las misiones de emergencia aparecen el doble de seguido' },
   legend: { name: 'Leyenda Viviente', desc: '100 misiones diarias seguidas.', bonus: 'Toda la XP +20%' },
-  fist: { name: 'Puño de Hierro', desc: 'Prueba de fuerza: 50 flexiones seguidas.', bonus: 'XP de pruebas de fuerza +25%' },
-  legs: { name: 'Piernas de Acero', desc: 'Prueba de fuerza: 50 sentadillas en 1 minuto.', bonus: 'XP de pruebas de fuerza +25%' },
-  wall: { name: 'Muro Inamovible', desc: 'Prueba de fuerza: 3 minutos de plancha.', bonus: 'XP de pruebas de fuerza +25%' },
-  engine: { name: 'Motor Incansable', desc: 'Prueba de fuerza: 60 burpees en 3 minutos.', bonus: 'XP de pruebas de fuerza +25%' },
-  srank: { name: 'Cazador de Rango S', desc: 'Obtener rango S en una reevaluación.', bonus: 'Toda la XP +10%' },
-  gm: { name: 'Discípulo del Gran Maestro', desc: 'Superar la Prueba del Gran Maestro (tema Caballeros de Favonius).', bonus: 'Toda la XP +10%' },
-  season: { name: 'Campeón de Temporada', desc: 'Completar los 30 niveles de un pase de temporada.', bonus: 'Toda la XP +5%' },
-  wind: { name: 'Pies de Viento', desc: 'Prueba de fuerza: 1 km en menos de 4:30.', bonus: 'XP de pruebas de fuerza +25%' },
-  thesis: { name: 'Autor de Tesis', desc: 'Defender una tesis en la Akademiya (tema Caballeros de Favonius).', bonus: 'XP de estudio +10%' },
-  escriba: { name: 'Escriba de la Akademiya', desc: 'Llegar a Sabio en el Darshan Haravatat.', bonus: 'XP de estudio +15%' },
-  luz: { name: 'Luz de Kshahrewar', desc: 'Llegar a Sabio en el Darshan Kshahrewar.', bonus: 'XP de estudio +15%' },
-  guardabosques: { name: 'Guardabosques Erudito', desc: 'Llegar a Sabio en el Darshan Amurta.', bonus: 'XP de estudio +15%' },
-  estrellas: { name: 'Observador de Estrellas', desc: 'Llegar a Sabio en el Darshan Rtawahist.', bonus: 'XP de estudio +15%' },
-  rosa: { name: 'Rosa Púrpura de la Akademiya', desc: 'Llegar a Sabio en el Darshan Spantamad.', bonus: 'XP de estudio +15%' },
-  testigo: { name: 'Testigo de la Historia', desc: 'Llegar a Sabio en el Darshan Vahumana.', bonus: 'XP de estudio +15%' },
+  fist: { name: 'Puño de Hierro', desc: 'Prueba de fuerza: 50 flexiones seguidas.', bonus: 'Maestría de las habilidades de STR +50%' },
+  legs: { name: 'Piernas de Acero', desc: 'Prueba de fuerza: 50 sentadillas en 1 minuto.', bonus: 'Maestría de las habilidades de AGI +50%' },
+  wall: { name: 'Muro Inamovible', desc: 'Prueba de fuerza: 3 minutos de plancha.', bonus: 'Maestría de las habilidades de VIT +50%' },
+  engine: { name: 'Motor Incansable', desc: 'Prueba de fuerza: 60 burpees en 3 minutos.', bonus: 'Las pruebas de fuerza hacen el doble de daño al jefe' },
+  srank: { name: 'Cazador de Rango S', desc: 'Obtener rango S en una reevaluación.', bonus: 'El motor de misiones te propone una misión de élite diaria' },
+  gm: { name: 'Cazador del Protocolo S', desc: 'Superar la Prueba del Protocolo de Rango S.', bonus: 'Toda la XP +10%' },
+  season: { name: 'Campeón de Temporada', desc: 'Llegar al nivel 30 de un pase de temporada.', bonus: '+2 días de pausa por mes' },
+  wind: { name: 'Pies de Viento', desc: 'Prueba de fuerza: 1 km en menos de 4:30.', bonus: 'Revela la mazmorra secreta Ruta del Relámpago' },
+  thesis: { name: 'Autor de Tesis', desc: 'Defender una tesis o informe mensual de estudio.', bonus: 'XP de estudio +10%' },
+  escriba: { name: 'Escriba de la Asociación', desc: 'Llegar a 100 h de estudio en Lenguas y Escritura (Haravatat).', bonus: 'Conservás el bonus de Haravatat aunque cambies de especialidad' },
+  luz: { name: 'Ingeniero de Puertas', desc: 'Llegar a 100 h de estudio en Ingeniería y Diseño (Kshahrewar).', bonus: 'Conservás el bonus de Kshahrewar aunque cambies de especialidad' },
+  guardabosques: { name: 'Sanador Erudito', desc: 'Llegar a 100 h de estudio en Ciencias de la Vida (Amurta).', bonus: 'Conservás el bonus de Amurta aunque cambies de especialidad' },
+  estrellas: { name: 'Calculador de Mana', desc: 'Llegar a 100 h de estudio en Lógica y Matemática (Rtawahist).', bonus: 'Conservás el bonus de Rtawahist aunque cambies de especialidad' },
+  rosa: { name: 'Alquimista de Cristales', desc: 'Llegar a 100 h de estudio en Física y Química (Spantamad).', bonus: 'Conservás el bonus de Spantamad aunque cambies de especialidad' },
+  testigo: { name: 'Cronista de las Puertas', desc: 'Llegar a 100 h de estudio en Historia y Filosofía (Vahumana).', bonus: 'Conservás el bonus de Vahumana aunque cambies de especialidad' },
   monarch: { name: 'Monarca de las Sombras', desc: 'Alcanzaste el nivel 100.', bonus: 'Toda la XP +25%' },
+  // v2 titles: each one changes how a system works.
+  tactician: { name: 'Estratega del Sistema', desc: 'Completar 30 misiones recomendadas por el motor de misiones.', bonus: 'El motor de misiones muestra 1 recomendación más' },
+  keymaster: { name: 'Guardián de las Llaves', desc: 'Despejar 8 tipos distintos de mazmorra.', bonus: 'Podés despejar una mazmorra más por día' },
+  balanced: { name: 'Equilibrio Perfecto', desc: 'Tener los 5 atributos en 30 o más, sin que ninguno supere al menor en más de un 25%.', bonus: 'Todas las habilidades del árbol ganan maestría un 50% más rápido' },
+  seasonvet: { name: 'Veterano de Temporada', desc: 'Llegar al nivel 40 de un pase de temporada.', bonus: 'Puntos de temporada +10%' },
+  seasonlegend: { name: 'Leyenda de Temporada', desc: 'Completar los 50 niveles de un pase de temporada.', bonus: 'Puntos de temporada +15% y misión de élite diaria' },
+  shadowlord: { name: 'Señor del Ejército', desc: 'Tener 50 sombras en tu ejército.', bonus: 'El ejército debilita un 10% extra al jefe semanal', secret: true },
+  mentor: { name: 'Pilar de la Comunidad', desc: 'Completar 10 peticiones semanales.', bonus: 'Podés cambiar la petición semanal una vez más' },
+  scholar: { name: 'Erudito del Despertar', desc: 'Acumular 50 horas de estudio.', bonus: 'Maestría de INT +50% y créditos de estudio +20%' },
+  architect: { name: 'Arquitecto de Habilidades', desc: 'Desbloquear 3 habilidades definitivas.', bonus: 'Las activas del árbol cuestan la mitad de MP', secret: true },
 };
 
 const SKILLS = [
   { lv: 1, name: 'Tenacidad', type: 'Pasiva', desc: 'Mientras el HP esté bajo el 30%, la XP obtenida aumenta un 50%.' },
-  { lv: 5, name: 'Sprint', type: 'Activa', desc: 'Cada km corrido otorga +10% de XP extra.' },
+  { lv: 5, name: 'Sprint', type: 'Activa', desc: 'Al completar la diaria, cada km del objetivo de carrera hace 10 de daño extra al jefe semanal.' },
   { lv: 8, name: 'Ojo del Mercader', type: 'Pasiva', desc: 'Los precios de la tienda bajan un 15%.' },
   { lv: 10, name: 'Sed de Sangre', type: 'Activa', desc: 'Las mazmorras instantáneas otorgan +1 Caja Aleatoria.' },
-  { lv: 12, name: 'Respiración Profunda', type: 'Pasiva', desc: 'Las rutinas otorgan +20 XP.' },
+  { lv: 12, name: 'Respiración Profunda', type: 'Pasiva', desc: 'Completar una rutina restaura 20 MP (el MP activa habilidades del árbol).' },
   { lv: 15, name: 'Instinto del Cazador', type: 'Pasiva', desc: 'Los eventos aleatorios aparecen más seguido y las mazmorras raras son más probables.' },
   { lv: 20, name: 'Sigilo', type: 'Activa', desc: 'Una vez por semana, evita un castigo (consume 100 MP).' },
   { lv: 25, name: 'Fortuna', type: 'Pasiva', desc: 'Las Cajas Aleatorias dan mejores objetos.' },
-  { lv: 30, name: 'Daga Mortal', type: 'Activa', desc: 'Las misiones secundarias otorgan +10 de oro.' },
+  { lv: 30, name: 'Daga Mortal', type: 'Activa', desc: 'Las misiones secundarias hacen el triple de daño al jefe semanal.' },
   { lv: 35, name: 'Regeneración', type: 'Pasiva', desc: 'La fatiga baja el doble de rápido.' },
-  { lv: 45, name: 'Autoridad del Gobernante', type: 'Activa', desc: 'Todo el oro obtenido aumenta un 20%.' },
-  { lv: 55, name: 'Intención Asesina', type: 'Activa', desc: 'Las pruebas de fuerza otorgan el doble de XP.' },
-  { job: true, name: 'Extracción de Sombras', type: 'Clase', desc: '"¡Levántate!" Al completar la diaria, invoca una sombra al ejército (cosmético).' },
+  { lv: 45, name: 'Autoridad del Gobernante', type: 'Activa', desc: 'Una vez por día podés delegar un encargo diario: cuenta para completar los encargos, sin XP.' },
+  { lv: 55, name: 'Intención Asesina', type: 'Activa', desc: 'Las pruebas de fuerza golpean dos veces al jefe semanal y tu primer récord del mes da +1 punto de talento.' },
+  { job: true, name: 'Extracción de Sombras', type: 'Clase', desc: '"¡Levántate!" Al completar la diaria, invoca una sombra al ejército. Cada 10 sombras, el jefe semanal empieza con 5% menos de HP (máx. 25%).' },
 ];
 
 const DUNGEONS = [
@@ -345,14 +360,19 @@ function completeRoutine(id) {
   S.routineLog.push({ date: today(), id });
   dayLog().routines = pushUnique(dayLog().routines || [], id);
   gainProto(10);
-  hitBoss('routine');
   const R = ALL_ROUTINES()[id];
-  const xp = gainXP((isRestRoutine(id) ? 30 : 60) + (hasSkill('Respiración Profunda') ? 20 : 0), 'routine');
+  hitBoss('routine', R.stat);
+  masteryEvent('routine', R.stat, 2);
+  if (isRestRoutine(id)) masteryEvent('recovery', 'vit', 2);
+  const xp = gainXP(isRestRoutine(id) ? 30 : 60, 'routine');
+  if (hasSkill('Respiración Profunda')) S.mp = Math.min(maxMP(), S.mp + 20);
   decayFatigue();
-  if (isRestRoutine(id)) S.fatigue = Math.max(0, S.fatigue - 30);
-  else S.fatigue = Math.min(100, S.fatigue + 15);
+  const restDrop = Math.round(30 * (1 + Math.min(1, fx('restRoutine'))));
+  const gain = Math.round(15 * fatGainMult());
+  if (isRestRoutine(id)) S.fatigue = Math.max(0, S.fatigue - restDrop);
+  else S.fatigue = Math.min(100, S.fatigue + gain);
   const week = S.routineLog.filter((r) => Date.now() - new Date(r.date) < 7 * 864e5).length;
-  notify('Entrenamiento Completado', `[${R.name}]\n\nXP +${xp}\n${isRestRoutine(id) ? 'Fatiga -30' : 'Fatiga +15'}\n\nRutinas esta semana: ${week}`);
+  notify('Entrenamiento Completado', `[${R.name}]\n\nXP +${xp}\n${isRestRoutine(id) ? `Fatiga -${restDrop}` : `Fatiga +${gain}`}${hasSkill('Respiración Profunda') ? '\nMP +20' : ''}\n\nRutinas esta semana: ${week}`);
   save(); render();
 }
 
@@ -403,6 +423,29 @@ function viewRoutines() {
 // Hidden theme: Knights of Favonius (Varka, Genshin Impact). Pure text/color reskin;
 // mechanics and saved progress are shared with the default System theme.
 const VARKA = [
+  ['Cazador del Protocolo S', 'Discípulo del Gran Maestro'],
+  ['Protocolo de Rango S', 'Régimen del Gran Maestro'],
+  ['Escriba de la Asociación', 'Escriba de la Akademiya'],
+  ['Ingeniero de Puertas', 'Luz de Kshahrewar'],
+  ['Sanador Erudito', 'Guardabosques Erudito'],
+  ['Calculador de Mana', 'Observador de Estrellas'],
+  ['Alquimista de Cristales', 'Rosa Púrpura de la Akademiya'],
+  ['Cronista de las Puertas', 'Testigo de la Historia'],
+  ['Estratega del Sistema', 'Estratega de la Orden'],
+  ['Señor del Ejército', 'Comandante de la Orden'],
+  ['Erudito del Despertar', 'Erudito de Teyvat'],
+  ['Arquitecto de Habilidades', 'Maestro de Talentos'],
+  ['Ecos de Cartenon', 'Ecos del Templo Olvidado'],
+  ['Ruta del Relámpago', 'Ruta de la Tormenta'],
+  ['Análisis del Sistema', 'Informe de la Orden'],
+  ['Mensaje del Sistema', 'Carta del Gran Maestro'],
+  ['Prioridades del Sistema', 'Plan del Día de la Orden'],
+  ['Portal de Mazmorras', 'Portal de Dominios'],
+  ['Elixir de Maestría', 'Poción de Maestría de Sumeru'],
+  ['Misiones Menores', 'Encargos Diarios'],
+  ['misiones menores', 'encargos diarios'],
+  ['Bendición del Sistema', 'Bendición de Barbatos'],
+  ['El Sistema', 'La Orden'], ['el Sistema', 'la Orden'], ['del Sistema', 'de la Orden'], ['al Sistema', 'a la Orden'],
   ['Misiones diarias', 'Entrenamientos diarios'],
   ['Misiones secundarias', 'Encargos del Gremio'],
   ['misiones secundarias', 'encargos del Gremio'],

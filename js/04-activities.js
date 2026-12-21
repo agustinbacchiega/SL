@@ -7,31 +7,37 @@ const num = (v) => Number(String(v).trim().replace(',', '.'));
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 function priceOf(id) {
-  let pr = ITEMS[id].price * (hasSkill('Ojo del Mercader') ? 0.85 : 1);
+  let pr = ITEMS[id].price * (hasSkill('Ojo del Mercader') ? 0.85 : 1) * (1 - Math.min(0.3, fx('shopDisc')));
   const ev = S.event;
   if (ev && ev.type === 'merchant' && ev.item === id && ev.date === today() && !ev.done) pr *= 0.5;
   return Math.round(pr);
 }
 
-function rollEvent() {
-  if (!S.awakened || !S.profile || S.eventDay === today() || pausedOn(today())) return;
+function emergencyTask() {
+  const e = pick(EX_POOL.filter((x) => !x[4].includes(S.profile.answers.injury)));
+  const m = 1 + Math.min(S.level, 60) / 30;
+  return e[2] === 'sec' ? `${e[0]}: ${fmtMin(Math.round((e[1] * m) / 15) * 15)}` : `${Math.round(e[1] * m)} × ${e[0]}`;
+}
+const emergencyHrs = () => 2 + Math.min(2, fx('emergencyHours'));
+
+function rollEvent(force) {
+  if (!S.awakened || !S.profile || (S.eventDay === today() && !force) || pausedOn(today())) return;
   S.eventDay = today();
   S.event = null;
-  if (Math.random() >= 0.35 + (hasSkill('Instinto del Cazador') ? 0.15 : 0) + (cons() >= 4 ? 0.15 : 0)) { save(); return; }
-  const type = pick(['emergency', 'emergency', 'merchant', 'gate', 'blessing', 'chest']);
+  if (!force && Math.random() >= 0.35 + (hasSkill('Instinto del Cazador') ? 0.15 : 0) + (cons() >= 4 ? 0.15 : 0) + Math.min(0.3, fx('eventRate'))) { save(); return; }
+  const type = pick(['emergency', 'emergency', 'merchant', 'gate', 'blessing', 'chest'].concat(fxOn('emergencyWeight') ? ['emergency', 'emergency'] : []));
   const ev = { date: today(), type, done: false };
   if (type === 'emergency') {
-    const e = pick(EX_POOL.filter((x) => !x[4].includes(S.profile.answers.injury)));
-    const m = 1 + Math.min(S.level, 60) / 30;
-    ev.task = e[2] === 'sec' ? `${e[0]}: ${fmtMin(Math.round((e[1] * m) / 15) * 15)}` : `${Math.round(e[1] * m)} × ${e[0]}`;
-    ev.until = Date.now() + 2 * 3.6e6;
-    notify('Misión de Emergencia', `[Misión de Emergencia]\n\n<b>${ev.task}</b>\n\nTiempo límite: 2 horas\nRecompensa: XP +120 · Caja Aleatoria`, { danger: true });
+    ev.task = emergencyTask();
+    ev.until = Date.now() + emergencyHrs() * 3.6e6;
+    notify('Misión de Emergencia', `[Misión de Emergencia]\n\n<b>${ev.task}</b>\n\nTiempo límite: ${String(emergencyHrs()).replace('.', ',')} horas\nRecompensa: XP +120 · Caja Aleatoria`, { danger: true });
   } else if (type === 'merchant') {
     ev.item = pick(['hp', 'mp', 'fat', 'key', 'box', 'stone']);
     notify('Evento', `Un comerciante ambulante apareció.\n\nHoy: ${itemIco(ev.item)} <b>${ITEMS[ev.item].name}</b> a mitad de precio en la Tienda.`);
   } else if (type === 'gate') {
-    addItem('key'); ev.done = true;
-    notify('Evento', 'Una puerta apareció cerca de vos.\n\nHas obtenido:\n🗝️ <b>[Llave de Mazmorra Instantánea]</b>');
+    ev.done = true;
+    ev.got = dropKey();
+    notify('Evento', `Una puerta apareció cerca de vos.\n\nHas obtenido:\n🗝️ <b>[${ev.got}]</b>`);
   } else if (type === 'blessing') {
     notify('Evento', '[Bendición del Sistema]\n\nToda la XP obtenida hoy aumenta un 50%.');
   } else {
@@ -55,7 +61,7 @@ function viewEvent() {
   }
   const text = {
     merchant: `🛒 Comerciante ambulante: ${ITEMS[ev.item] ? ITEMS[ev.item].name : ''} a mitad de precio en la Tienda${ev.done ? ' (ya compraste)' : ''}.`,
-    gate: '🗝️ Una puerta apareció: recibiste una Llave de Mazmorra.',
+    gate: `🗝️ Una puerta apareció: recibiste ${ev.got && !ev.got.startsWith('Llave') ? ev.got : 'una Llave de Mazmorra'}.`,
     blessing: '✨ Bendición del Sistema: toda la XP de hoy +50%.',
     chest: `💰 Encontraste un cofre abandonado: +${ev.gold} de oro.`,
   }[ev.type];
@@ -70,6 +76,7 @@ function completeEmergency() {
   S.emergencies = (S.emergencies || 0) + 1;
   gainProto(20);
   hitBoss('emergency');
+  masteryEvent('emergency');
   dayLog().emergency = ev.task;
   const xp = gainXP(120, 'emergency');
   addItem('box');
@@ -78,11 +85,11 @@ function completeEmergency() {
 }
 
 const TESTS = {
-  push: { name: 'Flexiones máximas seguidas', unit: 'reps', goal: 50, title: 'fist' },
-  squat: { name: 'Sentadillas en 1 minuto', unit: 'reps', timer: 60, goal: 50, title: 'legs' },
-  plank: { name: 'Plancha máxima', unit: 'time', goal: 180, title: 'wall', hint: 'm:ss o segundos' },
-  burpee: { name: 'Burpees en 3 minutos', unit: 'reps', timer: 180, goal: 60, title: 'engine' },
-  run: { name: '1 km lo más rápido posible', unit: 'time', lower: true, goal: 270, title: 'wind', hint: 'm:ss' },
+  push: { name: 'Flexiones máximas seguidas', unit: 'reps', goal: 50, title: 'fist', stat: 'str' },
+  squat: { name: 'Sentadillas en 1 minuto', unit: 'reps', timer: 60, goal: 50, title: 'legs', stat: 'str' },
+  plank: { name: 'Plancha máxima', unit: 'time', goal: 180, title: 'wall', hint: 'm:ss o segundos', stat: 'vit' },
+  burpee: { name: 'Burpees en 3 minutos', unit: 'reps', timer: 180, goal: 60, title: 'engine', stat: 'per' },
+  run: { name: '1 km lo más rápido posible', unit: 'time', lower: true, goal: 270, title: 'wind', hint: 'm:ss', stat: 'agi' },
 };
 
 function parseTest(id, raw) {
@@ -102,16 +109,18 @@ function recordTest(id) {
   const pr = best !== null && (T.lower ? v < best : v > best);
   const weekly = !list.some((x) => Date.now() - new Date(x.date + 'T12:00') < 6.5 * 864e5);
   list.push({ date: today(), v });
-  let base = (weekly ? 80 : 0) + (pr ? 50 : 0);
-  if (hasSkill('Intención Asesina')) base *= 2;
+  const base = (weekly ? 80 : 0) + (pr ? 50 : 0);
   const xp = base ? gainXP(base, 'test') : 0;
   if (pr) S.prs = (S.prs || 0) + 1;
-  if (akaOn() && S.aka && S.aka.darshan === 'spantamad') addCredits(30);
-  if (base) hitBoss('test');
+  let tp = '';
+  if (pr && hasSkill('Intención Asesina') && S.tree.killerMonth !== today().slice(0, 7)) { S.tree.killerMonth = today().slice(0, 7); S.tree.bonus = (S.tree.bonus || 0) + 1; tp = '\n[Intención Asesina] +1 punto de talento'; }
+  if (darshanOn('spantamad')) addCredits(30);
+  if (base) { hitBoss('test', T.stat); if (hasSkill('Intención Asesina')) hitBoss('test', T.stat); }
+  masteryEvent('test', T.stat, pr ? 3 : 1);
   if (pr) gainProto(10);
   dayLog().tests = [...(dayLog().tests || []), `${T.name}: ${fmtTest(id, v)}`];
   notify('Prueba de Fuerza', `[${T.name}]\n\nResultado: <b>${fmtTest(id, v)}</b>${pr ? '\n\n🏆 ¡Nuevo récord personal!' : best === null ? '\n\nPrimera medición registrada.' : ''}` +
-    `${xp ? `\n\nXP +${xp}` : '\n\nYa hiciste esta prueba esta semana: se registra, pero solo da XP si batís tu récord.'}`);
+    `${xp ? `\n\nXP +${xp}` : '\n\nYa hiciste esta prueba esta semana: se registra, pero solo da XP si batís tu récord.'}${tp}`);
   if (T.lower ? v <= T.goal : v >= T.goal) unlockTitle(T.title);
   save(); render();
 }
@@ -144,14 +153,16 @@ const ACHIEVEMENTS = [
   ['side', 'Misiones secundarias completadas', () => S.sideDone || 0, [10, 50, 150, 500]],
   ['weight', 'Registros de peso', () => S.weights.length, [5, 20, 50, 100]],
   ['journal', 'Entradas de diario', () => Object.values(S.journal || {}).filter((j) => j.text).length, [1, 7, 30, 100, 365]],
-  ['studyh', 'Horas de estudio', () => Math.floor(S.aka ? S.aka.mins / 60 : 0), [1, 10, 50, 100, 250], 'varka'],
-  ['theses', 'Tesis defendidas', () => (S.aka ? S.aka.theses || 0 : 0), [1, 3, 6, 12], 'varka'],
-  ['seminars', 'Seminarios completados', () => (S.aka ? S.aka.semDone || 0 : 0), [1, 5, 15, 40], 'varka'],
+  ['domtypes', 'Tipos de mazmorra despejados', () => Object.keys((S.dom && S.dom.types) || {}).length, [3, 6, 9, 12]],
+  ['nodes', 'Habilidades del árbol desbloqueadas', () => Object.keys((S.tree && S.tree.nodes) || {}).length, [1, 5, 12, 20, 30]],
+  ['studyh', 'Horas de estudio', () => Math.floor(S.aka ? S.aka.mins / 60 : 0), [1, 10, 50, 100, 250]],
+  ['theses', 'Tesis defendidas', () => (S.aka ? S.aka.theses || 0 : 0), [1, 3, 6, 12]],
+  ['seminars', 'Seminarios completados', () => (S.aka ? S.aka.semDone || 0 : 0), [1, 5, 15, 40]],
 ];
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const achReward = (i) => `${100 * (i + 1)} de oro${i >= 2 ? ' · Caja Aleatoria' : ''}${i >= 3 ? ' · +1 punto de habilidad' : ''}`;
 
-// Some achievements only exist in the Favonius theme.
+// Study is now in both themes; the flag stays for any future theme-only entry.
 const visibleAch = () => ACHIEVEMENTS.filter((x) => !x[4] || S.theme === 'varka');
 
 function checkAchievements() {
@@ -199,7 +210,7 @@ const WEEKLY_BOSSES = ['Igris, el Caballero Sangriento', 'Tusk, el Alto Orco', '
 const WEEKLY_BOSSES_VARKA = ['Stormterror Dvalin', 'Andrius, Señor de los Lobos', 'Tartaglia, el Undécimo Heraldo', 'Azhdaha',
   'La Signora', 'Marioneta de la Shogun'];
 // Damage per activity; HP scales with planned training days so a normal week can win.
-const BOSS_DMG = { study: 40, daily: 100, routine: 60, dungeon: 80, secret: 50, emergency: 50, test: 40, side: 20, journal: 10 };
+const BOSS_DMG = { study: 40, daily: 100, routine: 60, dungeon: 80, secret: 50, emergency: 50, test: 40, side: 20, journal: 10, commission: 15, sideDagger: 60, ultimate: 300, sprint: 0, goal: 40 };
 
 function weekStart(d = new Date()) {
   const x = new Date(d);
@@ -214,7 +225,10 @@ function ensureBoss() {
   if (S.boss && !S.boss.defeated && S.boss.hp < S.boss.max)
     notify('Jefe Semanal', `<b>${bossName()}</b> escapó con ${S.boss.hp} HP.\n\nUn nuevo jefe apareció esta semana.`);
   const n = Math.round((new Date(wk) - new Date('2024-01-01')) / (7 * 864e5));
-  S.boss = { week: wk, n, max: bossMaxHP(), hp: bossMaxHP(), defeated: false, hits: [], v: 2 };
+  // Shadow army (job skill): every 10 shadows the new boss starts 5% weaker (max 25%).
+  const weak = S.job !== 'Ninguno' ? Math.min(0.25, Math.floor((S.shadows || []).length / 10) * 0.05) + (fxOn('bossShadow') ? 0.1 : 0) : 0;
+  const hp = Math.round(bossMaxHP() * (1 - weak));
+  S.boss = { week: wk, n, max: bossMaxHP(), hp, defeated: false, hits: [], v: 2, weak };
 }
 
 // Tougher boss: enough HP that it can't be cleared in one or two busy days.
@@ -234,13 +248,17 @@ const bossName = () => {
   return list[Math.abs(S.boss.n) % list.length];
 };
 
-function hitBoss(kind) {
+function hitBoss(kind, stat) {
   seasonGain(kind);
   ensureBoss();
   const b = S.boss;
   if (!b || b.defeated) return;
   upgradeBoss();
-  const dmg = BOSS_DMG[kind] || BOSS_DMG.side;
+  // Sprint: 10 damage per km of the daily run target.
+  const base = kind === 'sprint' ? Math.round(tgt('run') * 10) : (BOSS_DMG[kind] ?? BOSS_DMG.side);
+  if (!base) return;
+  const kindKey = kind === 'sideDagger' ? 'side' : kind;
+  const dmg = Math.round(base * (1 + fx('boss:' + kindKey) + (rageOn() ? 0.5 : 0)));
   b.hp = Math.max(0, b.hp - dmg);
   b.hits = [{ kind, dmg, date: today() }, ...b.hits].slice(0, 6);
   if (b.hp > 0) return;
@@ -252,10 +270,11 @@ function hitBoss(kind) {
   gainProto(160);
   seasonGain('boss');
   dayLog().boss = bossName();
+  masteryEvent('boss');
   notify('Jefe Semanal', `¡Has derrotado a <b>${bossName()}</b>!\n\nRecompensas:\n• XP +${xp}\n• Oro +${g}\n• Caja Aleatoria ×1\n• Llave de Mazmorra ×1\n\nUn nuevo jefe aparecerá el lunes.`);
 }
 
-const HIT_LABEL = { study: 'Estudio', commission: 'Encargo', daily: 'Misión diaria', routine: 'Rutina', dungeon: 'Mazmorra', secret: 'Misión secreta', emergency: 'Emergencia', test: 'Prueba de fuerza', side: 'Misión secundaria', journal: 'Diario' };
+const HIT_LABEL = { sprint: 'Sprint', sideDagger: 'Daga Mortal', ultimate: 'Definitiva', goal: 'Meta semanal', study: 'Estudio', commission: 'Encargo', daily: 'Misión diaria', routine: 'Rutina', dungeon: 'Mazmorra', secret: 'Misión secreta', emergency: 'Emergencia', test: 'Prueba de fuerza', side: 'Misión secundaria', journal: 'Diario' };
 
 function viewBoss() {
   ensureBoss();
@@ -264,13 +283,13 @@ function viewBoss() {
   if (!b) return '';
   const end = new Date(b.week + 'T00:00'); end.setDate(end.getDate() + 7);
   const days = Math.ceil((end - Date.now()) / 864e5);
-  return `<div class="win boss-win">
+  return `<div class="win boss-win" id="boss">
     <div class="row"><span class="label">Jefe semanal</span><span class="muted" style="font-size:13px">${b.defeated ? '✔ Derrotado' : `${days} día${days === 1 ? '' : 's'}`}</span></div>
     <div class="row" style="margin-top:2px"><b class="red" style="font-size:15px">${bossName()}</b>${b.defeated ? '' : `<span class="muted" style="font-size:13px">${b.hp} / ${b.max}</span>`}</div>
     ${b.defeated ? '' : bar('hp', b.hp, b.max)}
     <details><summary class="muted" style="font-size:13px">Daño y recompensa</summary>
       <p class="muted" style="font-size:13px;margin:4px 0">Diaria ${BOSS_DMG.daily} · rutina ${BOSS_DMG.routine} · mazmorra ${BOSS_DMG.dungeon} · secreta ${BOSS_DMG.secret} · emergencia ${BOSS_DMG.emergency} · prueba ${BOSS_DMG.test} · secundaria ${BOSS_DMG.side} · diario ${BOSS_DMG.journal}.<br>
-      Recompensa: 300 XP, 300 de oro, Caja y Llave.</p>
+      Recompensa: 300 XP, 300 de oro, Caja y Llave.${b.weak ? `<br>Tu ejército lo debilitó: empezó con −${Math.round(b.weak * 100)}% de HP.` : ''}${rageOn() ? '<br><b class="red">Embestida activa: +50% de daño hoy.</b>' : ''}</p>
       ${b.hits.length ? `<div class="muted" style="font-size:13px">Últimos golpes: ${b.hits.map((h) => `${HIT_LABEL[h.kind] || h.kind} −${h.dmg}`).join(' · ')}</div>` : ''}
     </details>
   </div>`;
@@ -381,7 +400,8 @@ async function makeCard() {
   g.addColorStop(0, S.theme === 'varka' ? '#123a36' : '#0c1d38');
   g.addColorStop(1, S.theme === 'varka' ? '#06110f' : '#050a14');
   x.fillStyle = g; x.fillRect(0, 0, W, H);
-  x.strokeStyle = line; x.lineWidth = 4; x.shadowColor = line; x.shadowBlur = 24;
+  const frame = S.cosm && S.cosm.frame && COSMETICS[S.cosm.frame] ? COSMETICS[S.cosm.frame].color[S.theme === 'varka' ? 1 : 0] : line;
+  x.strokeStyle = frame; x.lineWidth = S.cosm && S.cosm.frame ? 8 : 4; x.shadowColor = frame; x.shadowBlur = 24;
   x.strokeRect(50, 50, W - 100, H - 100);
   x.shadowBlur = 0;
   x.textAlign = 'center';

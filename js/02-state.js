@@ -34,9 +34,57 @@ function defaultState() {
     gear: { primos: 1600, pity5: 0, pity4: 0, inv: {}, eq: {} },
     pause: null, pauseDays: [], comm: null, season: null, seasonWins: 0, wreq: null, wreqDone: 0, friends: {}, cons: 0, bossKills: 0, consShield: null,
     gm: { unlocked: false, active: false, trial: null, lastFail: null, misses: [], perfect: null },
+    // ASCENSION update (state v2). All additive: older saves get these defaults.
+    tree: { nodes: {}, aw: {}, mx: {}, cd: {}, bonus: 0, trial: null, trialFail: {}, buff: {}, guard: null },
+    dom: { clears: {}, best: {}, types: {}, today: null },
+    ai: { week: null, seen: {}, done: 0, lastKinds: [] },
+    engine: { hist: {}, followed: 0 },
+    cosm: { owned: [], aura: null, frame: null },
+    statHist: [],
   };
 }
 
+const STATE_VERSION = 2;
+
+// Fills in everything newer versions expect without touching existing values.
+// Used for saves loaded from storage and for imported files.
+function normalize(st) {
+  const D = defaultState();
+  st.daily = st.daily || freshDaily(today());
+  st.daily.timer = st.daily.timer || { acc: 0, start: null };
+  st.daily.progress = Object.assign({ pushups: 0, situps: 0, squats: 0, run: 0 }, st.daily.progress);
+  st.block = Object.assign(D.block, st.block);
+  st.tests = st.tests || {};
+  st.journal = st.journal || {};
+  st.gear = Object.assign(D.gear, st.gear);
+  st.gm = Object.assign(D.gm, st.gm);
+  for (const k of ['tree', 'dom', 'ai', 'engine', 'cosm']) st[k] = Object.assign(D[k], st[k]);
+  for (const k of ['nodes', 'aw', 'mx', 'cd', 'trialFail', 'buff']) st.tree[k] = st.tree[k] || {};
+  for (const k of ['clears', 'best', 'types']) st.dom[k] = st.dom[k] || {};
+  st.ai.seen = st.ai.seen || {};
+  st.engine.hist = st.engine.hist || {};
+  st.cosm.owned = st.cosm.owned || [];
+  st.statHist = Array.isArray(st.statHist) ? st.statHist : [];
+  if (!Array.isArray(st.titles)) st.titles = [];
+  if (!st.inventory || typeof st.inventory !== 'object') st.inventory = {};
+  return st;
+}
+
+// Version upgrades. Each step only adds data; nothing the player earned is removed.
+function migrate(st) {
+  const from = st.v || 1;
+  if (from < 2) {
+    // v2: skill trees, domains, analysis, cosmetics. Talent points are derived from
+    // progress already earned (level, achievements, bosses), so nothing to convert.
+    st.migratedAt = st.migratedAt || today();
+  }
+  st.v = Math.max(from, STATE_VERSION);
+  return st;
+}
+
+// Set when stored data exists but could not be read: saving is blocked so the
+// original bytes are never overwritten by a blank player.
+let loadFailed = false;
 let S = load();
 let tab = 'status';
 let calMonth = null; // first day of the month shown in the calendar
@@ -45,16 +93,22 @@ let evalDraft = null; // { step, answers } while the evaluation is open
 let rest = null; // { end } rest countdown
 
 function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); } catch (e) { /* storage unavailable */ }
+  if (!raw) return defaultState();
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch (e) {
+    loadFailed = true;
+    try { localStorage.setItem(`${KEY}-unreadable-${Date.now()}`, raw); } catch (e2) { /* ignore */ }
+    return defaultState();
+  }
+  // One-time copy of the save as it was before this update, kept in storage.
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const st = Object.assign(defaultState(), JSON.parse(raw));
-      st.daily.timer = st.daily.timer || { acc: 0, start: null };
-      st.block = Object.assign(defaultState().block, st.block);
-      st.tests = st.tests || {};
-      st.journal = st.journal || {};
-      st.gear = Object.assign(defaultState().gear, st.gear);
-      st.gm = Object.assign(defaultState().gm, st.gm);
+    if ((parsed.v || 1) < STATE_VERSION && !localStorage.getItem(`${KEY}-backup-v${parsed.v || 1}`)) localStorage.setItem(`${KEY}-backup-v${parsed.v || 1}`, raw);
+  } catch (e) { /* quota: keep going, the live save is untouched */ }
+  const st = Object.assign(defaultState(), parsed);
+  try { normalize(st); } catch (e) { /* keep what we have */ }
+  try {
       // Weekly bosses beaten before kills were counted
       if (st.bossKills == null) st.bossKills = Object.values(st.log || {}).filter((L) => L.boss).length;
       if (!st.log) {
@@ -65,22 +119,27 @@ function load() {
         (st.routineLog || []).forEach((r) => { (L(r.date).routines = L(r.date).routines || []).push(r.id); });
         (st.weights || []).forEach((w) => { L(w.date).weight = w.kg; });
       }
-      return st;
-    }
   } catch (e) { /* ignore */ }
-  return defaultState();
+  try { migrate(st); } catch (e) { /* an upgrade step failed: keep the data as loaded */ }
+  return st;
 }
+
+// Each check runs on its own: a bug in one system never stops the save itself.
+const SAVE_CHECKS = () => [checkRealStats, checkAchievements, gmReadyNotice, checkConstellation,
+  typeof checkTree === 'function' ? checkTree : null, typeof checkNewTitles === 'function' ? checkNewTitles : null,
+  typeof checkGoals === 'function' ? checkGoals : null];
 function save() {
-  checkRealStats();
-  checkAchievements();
-  gmReadyNotice();
-  checkConstellation();
+  for (const fn of SAVE_CHECKS()) { if (fn) try { fn(); } catch (e) { console.warn(e); } }
+  writeState();
+}
+function writeState() {
+  if (loadFailed) return;
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
 }
 
 /* ================= DERIVED ================= */
 
-const maxHP = () => 100 + (S.level - 1) * 20 + (S.stats.vit - 10) * 10;
+const maxHP = () => 100 + (S.level - 1) * 20 + (S.stats.vit - 10) * 10 + (S.tree ? fx('hpMax') : 0);
 const maxMP = () => 10 + (S.level - 1) * 5 + (S.stats.int - 10) * 10;
 // Tuned so level 100 takes roughly 1–1.5 years of steady daily play.
 const xpNeeded = (lv = S.level) => Math.round(60 + 15 * lv + 0.25 * lv * lv);
@@ -107,12 +166,27 @@ const VARKA_LETTERS = [
   'El frío de estas tierras enseña algo simple: el que deja de moverse, pierde.',
   'Hoy un recluta me preguntó cuál es el secreto de la fuerza. Le respondí: repetirlo mañana.',
 ];
+// Daily quote for the top of the quests tab. Walks a shuffled cycle so no quote
+// repeats until the whole pool has been shown.
+const dayNumber = (d = today()) => Math.round(new Date(d + 'T12:00') / 864e5);
+function cycleIndex(len, n, salt) {
+  const round = Math.floor(n / len), pos = n % len;
+  const order = Array.from({ length: len }, (_, i) => i);
+  let h = (round * 2654435761 + salt) >>> 0;
+  for (let i = len - 1; i > 0; i--) { h = (h * 1103515245 + 12345) >>> 0; const j = h % (i + 1); [order[i], order[j]] = [order[j], order[i]]; }
+  // Never show the same quote two days in a row across the end of a cycle.
+  if (round > 0 && len > 1 && (pos === 0 || pos === 1)) {
+    const prev = cycleIndex(len, round * len - 1, salt);
+    if (order[0] === prev) [order[0], order[1]] = [order[1], order[0]];
+  }
+  return order[pos];
+}
 const letterOfDay = () => {
-  const list = gmOn() ? GM_LETTERS : VARKA_LETTERS;
-  return list[[...today()].reduce((h, c) => h + c.charCodeAt(0), 0) % list.length];
+  const list = S.theme !== 'varka' ? SYSTEM_QUOTES : gmOn() ? GM_LETTERS.concat(GM_LETTERS_EXTRA) : VARKA_LETTERS.concat(VARKA_LETTERS_EXTRA);
+  return list[cycleIndex(list.length, dayNumber(), S.theme === 'varka' ? (gmOn() ? 7 : 3) : 1)];
 };
 const skillUnlocked = (s) => (s.job ? S.job !== 'Ninguno' : S.level >= s.lv);
-const maxSlots = () => 3 + (S.level >= 25 ? 1 : 0) + (S.job !== 'Ninguno' ? 1 : 0) + ((S.cons || 0) >= 2 ? 1 : 0);
+const maxSlots = () => 3 + (S.level >= 25 ? 1 : 0) + (S.job !== 'Ninguno' ? 1 : 0) + ((S.cons || 0) >= 2 ? 1 : 0) + (S.tree && fxOn('slots') ? 1 : 0);
 const hasSkill = (name) => SKILLS.some((s) => s.name === name && skillUnlocked(s) && (s.job || (S.equipped || []).includes(name)));
 function ensureEquipped() {
   if (!Array.isArray(S.equipped)) S.equipped = SKILLS.filter((s) => !s.job && skillUnlocked(s)).slice(0, maxSlots()).map((s) => s.name);
@@ -121,7 +195,7 @@ const titleIs = (id) => S.title === id;
 
 function decayFatigue() {
   const hours = (Date.now() - S.fatigueAt) / 3.6e6;
-  S.fatigue = Math.max(0, S.fatigue - hours * (hasSkill('Regeneración') ? 16 : 8) * (1 + gearBonus().fat));
+  S.fatigue = Math.max(0, S.fatigue - hours * (hasSkill('Regeneración') ? 16 : 8) * (1 + gearBonus().fat + fx('fatDecay')));
   S.fatigueAt = Date.now();
 }
 

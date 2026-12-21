@@ -67,6 +67,20 @@ Las repeticiones y series se ajustan a tu nivel, la cantidad de ejercicios a tu 
 - **Diario**: en el Calendario, cada día tiene una entrada de texto y un estado de ánimo. La de hoy da +15 XP y los días con entrada se marcan con ✎.
 - **Logros** con 4 o 5 niveles cada uno y recompensas, y **títulos con requisitos visibles** (salvo los secretos).
 
+## ASCENSION (actualización v2)
+
+Todo lo nuevo funciona en los dos temas, con su propia estética, y se guarda en la misma partida.
+
+- **Árboles de habilidades** (*Estado → Árbol de Habilidades*): uno por atributo (STR, VIT, AGI, INT, PER) con 7 habilidades cada uno, más 5 sinergias secretas entre atributos. Cada habilidad pide nivel del atributo, habilidades previas, una **condición de despertar** con datos reales (y, en el nivel 4, una prueba de un día) y **puntos de talento**. Hay ramas alternativas: elegir una bloquea la otra. Las habilidades desbloqueadas ganan **maestría** (I–V) al hacer las actividades de su rama, y la maestría aumenta el efecto hasta ×2. Cada habilidad indica si es una **capacidad real** (se entrena) o **sobrenatural** (solo existe en el juego). Las activas usan MP y tienen enfriamiento.
+- **Puntos de talento**: salen del progreso ya hecho (1 cada 3 niveles, 1 cada 3 niveles de logros, 1 por estrella de la constelación, 1 cada 3 jefes semanales) y de hitos (pase de temporada, metas semanales). No alcanzan para todo.
+- **Análisis del Sistema** (*Estado*): observaciones con tus números reales (qué rama progresa más, cuál se descuida, qué ejercicio falla en los días incompletos, en qué día de la semana faltás, si repetís siempre la misma rutina, si necesitás recuperación, tiempo declarado vs. medido, ánimo vs. rendimiento). Con menos de 7 días de registros lo dice en vez de inventar. Propone **3 metas semanales** explicando por qué, y puede ajustar la carga con un botón.
+- **Prioridades del Sistema** (*Misiones*): motor que ordena las misiones de todas las fuentes (diaria, castigo, emergencias, mazmorras, jefe, rutina del plan, encargos, petición, estudio, secundarias, metas, despertares) según urgencia, rama más débil, fatiga y tu tiempo disponible, sin repetir lo que venís ignorando.
+- **Portal de Mazmorras**: 12 tipos (Puerta, Torre, Cacería Exterior, Asedio, Santuario, Archivo Prohibido, Torre del Vigía, Guarida de los Gemelos, Laberinto, Abismo sin Fondo y 2 secretas), con costo de 1 a 3 llaves, requisitos, condiciones especiales (Gravedad, Contrarreloj, Niebla, Bendición, Codicia) y mecánicas distintas (pisos, oleadas cronometradas, salas ocultas, oleadas infinitas, recuperación, estudio). Hasta 2 por día. Con 15 llaves o más, las llaves que caen al azar se convierten en oro. Son opcionales.
+- **Pase de temporada de 50 niveles**: los niveles 1–30 no cambian; 31–50 dan elixires, puntos de talento, cosméticos (auras de nombre y marcos de tarjeta), títulos y premios de hito.
+- **Títulos y habilidades reequilibrados**: mismos nombres e identificadores, pero los que solo daban XP u oro ahora tienen efectos propios (botín garantizado, castigos más cortos, mazmorras secretas, maestría, delegar encargos…). Hay 9 títulos nuevos.
+- **Paridad entre temas**: Solo Leveling ahora tiene Misiones Menores, Petición Semanal (personajes de Solo Leveling), Entrenamiento Mental (estudio con mentores de la Asociación de Cazadores), Protocolo de Rango S y el Mensaje del Sistema diario (70 frases). Mondstadt suma 40 cartas de Varka y 14 del régimen.
+- **Datos**: la partida se migra a la versión 2 sin borrar nada, se guarda una copia de la partida anterior (`sl-system-v1-backup-v1`) y, si los datos guardados no se pueden leer, la app no los sobrescribe.
+
 ## Bloqueo de apps en el castigo
 
 Una app web no puede bloquear otras apps por sí sola, así que se apoya en el sistema del teléfono (configurable en *Sistema → Zona de Castigo*):
@@ -91,7 +105,7 @@ Para probarla en local: `python3 -m http.server` y entrá a `http://localhost:80
 
 ## Código y pruebas
 
-El código está en `js/`, dividido por área y cargado en orden (`01-data.js` … `10-boot.js`). Las pruebas de punta a punta (`tests/e2e.js`, con Playwright) corren en GitHub Actions antes de cada publicación; si fallan, no se publica.
+El código está en `js/`, dividido por área y cargado en orden (`01-data.js` … `09-input.js`, luego `11-tree.js`, `12-domains.js`, `13-content.js`, `14-insight.js` y por último `10-boot.js`). Las pruebas de punta a punta (`tests/e2e.js`, con Playwright) corren en GitHub Actions antes de cada publicación; si fallan, no se publica.
 
 ```
 python3 -m http.server 8765 &

@@ -2,7 +2,8 @@
 
 /* ================= GRAND MASTER REGIMEN (Varka sub-mode) ================= */
 
-const gmOn = () => S.theme === 'varka' && S.gm && S.gm.unlocked && S.gm.active;
+// Varka's regimen in Favonius; the S-Rank Protocol in Solo Leveling. Same rules and save data.
+const gmOn = () => S.gm && S.gm.unlocked && S.gm.active;
 
 function lastDays(n) {
   const out = [];
@@ -18,11 +19,11 @@ function gmReqs() {
   const journal = days.filter((d) => S.journal && S.journal[d] && S.journal[d].text).length;
   const boss = days.some((d) => L(d).boss) ? 1 : 0;
   return [
-    ['Entrenamientos de Favonius completos', dailies, 11],
+    [TT('Misiones diarias completas', 'Entrenamientos de Favonius completos'), dailies, 11],
     ['Rutinas completadas', routines, 6],
-    ['Entradas de la bitácora', journal, 5],
+    [TT('Entradas del diario', 'Entradas de la bitácora'), journal, 5],
     ['Jefe semanal derrotado', boss, 1],
-    ...(S.aka && S.aka.darshan ? [['Minutos de estudio en la Akademiya', days.reduce((a, d) => a + (L(d).study || 0), 0), 180]] : []),
+    ...(S.aka && S.aka.darshan ? [[TT('Minutos de estudio', 'Minutos de estudio en la Akademiya'), days.reduce((a, d) => a + (L(d).study || 0), 0), 180]] : []),
   ];
 }
 const gmReady = () => gmReqs().every(([, have, need]) => have >= need) && !S.penalty;
@@ -47,11 +48,11 @@ function buildTrial() {
 
 // Varka writes once when the requirements are met; resets if they slip again.
 function gmReadyNotice() {
-  if (S.theme !== 'varka' || !S.gm || S.gm.unlocked || S.gm.trial) return;
+  if (!S.gm || S.gm.unlocked || S.gm.trial) return;
   const ready = gmReady();
   if (ready && !S.gm.readyNotified) {
     S.gm.readyNotified = true;
-    notify('Carta del Gran Maestro', '"Te estuve observando estas dos semanas. Estás listo."\n— Varka\n\nCumpliste los requisitos del <b>Régimen del Gran Maestro</b>.\nAceptá la prueba en la pestaña Rutinas.');
+    notify(TT('Notificación', 'Carta del Gran Maestro'), TT('[Acceso concedido]\n\nEl Sistema registró dos semanas de constancia.\n\nCumpliste los requisitos del <b>Protocolo de Rango S</b>.\nAceptá la prueba en la pestaña Rutinas.', '"Te estuve observando estas dos semanas. Estás listo."\n— Varka\n\nCumpliste los requisitos del <b>Régimen del Gran Maestro</b>.\nAceptá la prueba en la pestaña Rutinas.'));
   } else if (!ready && S.gm.readyNotified) {
     S.gm.readyNotified = false;
   }
@@ -62,7 +63,7 @@ function gmCheckTrial() {
   if (!tr || tr.date === today()) return;
   S.gm.trial = null;
   S.gm.lastFail = tr.date;
-  notify('Prueba del Gran Maestro', 'No completaste la prueba a tiempo.\n\n"La fuerza no se improvisa. Volvé a intentarlo cuando estés listo."\n\nPodés reintentarla en 3 días.', { danger: true });
+  notify(TT('Prueba del Protocolo S', 'Prueba del Gran Maestro'), TT('No completaste la prueba a tiempo.\n\n[El Sistema no acepta excusas. Volvé cuando estés listo.]', 'No completaste la prueba a tiempo.\n\n"La fuerza no se improvisa. Volvé a intentarlo cuando estés listo."') + '\n\nPodés reintentarla en 3 días.', { danger: true });
   save();
 }
 
@@ -75,11 +76,12 @@ function gmStepDone(i) {
     S.gm.unlocked = true;
     S.gm.active = true;
     S.gm.misses = [];
-    S.gear.inv.w_granmaestro = Math.max(1, S.gear.inv.w_granmaestro || 0);
-    S.gear.primos += 1600;
+    // The Favonius weapon and gems are given once, whichever theme the trial was beaten in.
+    if (!S.gm.weaponGiven) { S.gear.inv.w_granmaestro = Math.max(1, S.gear.inv.w_granmaestro || 0); S.gear.primos += 1600; S.gm.weaponGiven = true; }
     const xp = gainXP(500);
     unlockTitle('gm');
-    notify('Prueba del Gran Maestro', `Has superado la Prueba del Gran Maestro.\n\n"Bienvenido a mi régimen. Desde hoy entrenás como yo."\n— Varka\n\nRecompensas:\n• XP +${xp}\n• 💎 Protogemas +1600\n• ★★★★★ <b>Mandoble del Gran Maestro</b> (exclusivo)\n\nEl Régimen del Gran Maestro está activo.`);
+    if (S.theme === 'varka') notify('Prueba del Gran Maestro', `Has superado la Prueba del Gran Maestro.\n\n"Bienvenido a mi régimen. Desde hoy entrenás como yo."\n— Varka\n\nRecompensas:\n• XP +${xp}\n• 💎 Protogemas +1600\n• ★★★★★ <b>Mandoble del Gran Maestro</b> (exclusivo)\n\nEl Régimen del Gran Maestro está activo.`);
+    else notify('Protocolo de Rango S', `[Prueba superada]\n\nEl Sistema reconoce tu capacidad.\n\nRecompensas:\n• XP +${xp}\n• Título [Cazador del Protocolo S]\n\nEl Protocolo de Rango S está activo: misión diaria ×1,5, más XP.`);
   }
   save(); render();
 }
@@ -90,9 +92,9 @@ function gmMissed() {
   S.gm.misses = (S.gm.misses || []).filter((d) => weekStart(new Date(d + 'T12:00')) === wk).concat(today());
   if (S.gm.misses.length >= 2) {
     S.gm.unlocked = false; S.gm.active = false; S.gm.misses = [];
-    notify('Régimen del Gran Maestro', '"Dos ausencias en una semana. Un caballero de mi régimen no falta."\n— Varka\n\nPerdiste el acceso al Régimen del Gran Maestro. Volvé a cumplir los requisitos y superar la prueba para recuperarlo.\nTu título y tu mandoble se quedan con vos.', { danger: true });
+    notify(TT('Protocolo de Rango S', 'Régimen del Gran Maestro'), TT('[Protocolo revocado]\n\nDos ausencias en una semana.\n\nPerdiste el acceso al Protocolo de Rango S. Volvé a cumplir los requisitos y superar la prueba para recuperarlo.\nTu título se queda con vos.', '"Dos ausencias en una semana. Un caballero de mi régimen no falta."\n— Varka\n\nPerdiste el acceso al Régimen del Gran Maestro. Volvé a cumplir los requisitos y superar la prueba para recuperarlo.\nTu título y tu mandoble se quedan con vos.'), { danger: true });
   } else {
-    notify('Régimen del Gran Maestro', 'Faltaste a un entrenamiento.\n\nUna ausencia más esta semana y perdés el régimen.', { danger: true });
+    notify(TT('Protocolo de Rango S', 'Régimen del Gran Maestro'), TT('Faltaste a una misión diaria.\n\nUna ausencia más esta semana y perdés el protocolo.', 'Faltaste a un entrenamiento.\n\nUna ausencia más esta semana y perdés el régimen.'), { danger: true });
   }
 }
 
@@ -106,8 +108,8 @@ function gmPerfectWeek() {
   }
   S.gm.perfect = weekStart();
   S.ap += 1;
-  S.gear.primos += 320;
-  notify('Régimen del Gran Maestro', '[Semana perfecta]\n\n7 de 7 entrenamientos bajo el régimen del Gran Maestro.\n\nRecompensas:\n• Sello del Gran Maestro: +1 punto de habilidad\n• 💎 Protogemas +320');
+  if (S.theme === 'varka') S.gear.primos += 320; else addItem('tonic');
+  notify(TT('Protocolo de Rango S', 'Régimen del Gran Maestro'), TT('[Semana perfecta]\n\n7 de 7 misiones diarias bajo el Protocolo de Rango S.\n\nRecompensas:\n• +1 punto de habilidad\n• ⚗️ Elixir de Maestría', '[Semana perfecta]\n\n7 de 7 entrenamientos bajo el régimen del Gran Maestro.\n\nRecompensas:\n• Sello del Gran Maestro: +1 punto de habilidad\n• 💎 Protogemas +320'));
 }
 
 const GM_LETTERS = [
@@ -120,23 +122,23 @@ const GM_LETTERS = [
 ];
 
 function viewGM() {
-  if (S.theme !== 'varka') return '';
-  const g = S.gm;
+  const g = S.gm, v = S.theme === 'varka';
+  const name = TT('Protocolo de Rango S', 'Régimen del Gran Maestro');
   if (g.unlocked) {
-    return `<div class="win gm-win"><div class="win-title">Régimen del Gran Maestro</div>
+    return `<div class="win gm-win"><div class="win-title">${name}</div>
       <p class="center" style="margin-top:0">${g.active ? '<b class="gold">ACTIVO</b>' : '<span class="muted">En pausa</span>'}</p>
       <ul style="font-size:14px;padding-left:18px;margin:6px 0">
-        <li>Entrenamiento diario <b>×1,5</b> · rutinas con <b>+1 serie</b> y más carga</li>
-        <li>XP de entrenamiento, rutinas y dominios <b>+50%</b> · protogemas <b>×2</b></li>
-        <li>Semana perfecta (7/7): +1 punto de habilidad y 320 💎</li>
+        <li>${v ? 'Entrenamiento diario' : 'Misión diaria'} <b>×1,5</b> · rutinas con <b>+1 serie</b> y más carga</li>
+        <li>XP de ${v ? 'entrenamiento, rutinas y dominios' : 'diaria, rutinas y mazmorras'} <b>+50%</b>${v ? ' · protogemas <b>×2</b>' : ''}</li>
+        <li>Semana perfecta (7/7): +1 punto de habilidad y ${v ? '320 💎' : 'un Elixir de Maestría'}</li>
         <li>Dos ausencias en la misma semana y perdés el régimen</li>
       </ul>
       ${g.active ? `<p class="center muted" style="font-size:13px">Ausencias esta semana: ${(g.misses || []).filter((d) => weekStart(new Date(d + 'T12:00')) === weekStart()).length} / 2</p>` : ''}
-      <button class="btn block" id="gmToggle">${g.active ? 'Pausar régimen' : 'Reanudar régimen'}</button>
+      <button class="btn block" id="gmToggle">${g.active ? `Pausar ${v ? 'régimen' : 'protocolo'}` : `Reanudar ${v ? 'régimen' : 'protocolo'}`}</button>
     </div>`;
   }
   if (g.trial) {
-    return `<div class="win gm-win"><div class="win-title">Prueba del Gran Maestro</div>
+    return `<div class="win gm-win"><div class="win-title">${TT('Prueba del Protocolo S', 'Prueba del Gran Maestro')}</div>
       <p class="center" style="margin-top:0;font-size:15px">Completá todo <b>hoy</b>. Podés hacerlo en partes a lo largo del día.</p>
       ${g.trial.steps.map((st, i) => `<div class="goal ${st.done ? 'done' : ''}"><span class="name">${st.unit === 'sec' ? `${st.name}: ${fmtMin(st.v)}` : `${st.v} × ${st.name}`}</span>
         ${st.done ? '<span class="check">✔</span>' : `${st.unit === 'sec' ? `<button class="btn small" data-rest="${st.v}" data-label="${esc(st.name)}">⏱</button>` : ''}<button class="btn small" data-gmstep="${i}">Hecho</button>`}</div>`).join('')}
@@ -145,12 +147,12 @@ function viewGM() {
   }
   const reqs = gmReqs(), ready = gmReady();
   const cooldown = g.lastFail && (Date.now() - new Date(g.lastFail + 'T12:00')) < 3 * 864e5;
-  return `<div class="win gm-win"><div class="win-title">Régimen del Gran Maestro</div>
-    <p style="margin-top:0;font-size:15px;font-style:italic">"Si querés entrenar como yo, primero demostrá que podés sostenerlo." — Varka</p>
+  return `<div class="win gm-win"><div class="win-title">${name}</div>
+    <p style="margin-top:0;font-size:15px;font-style:italic">${TT('[El Sistema detecta potencial. Demostrá constancia para acceder al entrenamiento de un cazador de rango S.]', '"Si querés entrenar como yo, primero demostrá que podés sostenerlo." — Varka')}</p>
     <div class="label">Requisitos (últimos 14 días)</div>
     ${reqs.map(([label, have, need]) => `<div class="row" style="padding:3px 0"><span>${have >= need ? '✔' : '◻'} ${label}</span><b>${Math.min(have, need)} / ${need}</b></div>${bar('', Math.min(have, need), need)}`).join('')}
     ${S.penalty ? '<p class="red center" style="font-size:14px">No podés intentarlo mientras estés castigado.</p>' : ''}
-    <button class="btn block" id="gmTrial" ${ready && !cooldown ? '' : 'disabled'}>${cooldown ? 'Podés reintentar en unos días' : ready ? 'Aceptar la Prueba del Gran Maestro' : 'Requisitos incompletos'}</button>
+    <button class="btn block" id="gmTrial" ${ready && !cooldown ? '' : 'disabled'}>${cooldown ? 'Podés reintentar en unos días' : ready ? `Aceptar la ${TT('Prueba del Protocolo S', 'Prueba del Gran Maestro')}` : 'Requisitos incompletos'}</button>
     <p class="muted" style="font-size:13px">La prueba dura un día: marcha con carga, flexiones, sentadillas, plancha y burpees, ajustados a tu nivel y lesiones.</p>
   </div>`;
 }
@@ -159,12 +161,13 @@ function viewGM() {
 
 // Sick or travelling: no penalty, the streak is frozen. Max 7 paused days per month.
 const PAUSE_PER_MONTH = 7;
+const pausePerMonth = () => PAUSE_PER_MONTH + Math.min(4, fx('pauseDays'));
 const pausedOn = (d) => !!(S.pause && d >= S.pause.from && d <= S.pause.to);
 const pauseUsed = () => (S.pauseDays || []).filter((d) => d.startsWith(today().slice(0, 7))).length;
 const PAUSE_REASONS = { sick: 'Enfermo / lesionado', travel: 'De viaje', other: 'Otro motivo' };
 
 function startPause(days, reason) {
-  const left = PAUSE_PER_MONTH - pauseUsed();
+  const left = pausePerMonth() - pauseUsed();
   days = Math.min(days, left);
   if (days < 1 || S.penalty) return;
   const from = today(), end = new Date(); end.setDate(end.getDate() + days - 1);
@@ -196,12 +199,12 @@ let pauseSel = 1;
 
 function viewPause() {
   const on = S.pause && pausedOn(today());
-  const left = PAUSE_PER_MONTH - pauseUsed();
+  const left = pausePerMonth() - pauseUsed();
   return `<div class="win"><div class="win-title">Modo Pausa</div>
     ${on ? `<p class="center" style="margin-top:0">${pauseCover(S.pause.from, S.pause.to)}<br><span class="muted">${PAUSE_REASONS[S.pause.reason]}</span></p>
       <p class="center muted" style="font-size:13px;margin:0 0 6px">La misión diaria del ${shortDate(dayAfter(S.pause.to))} vuelve a contar.</p>
       <button class="btn block" id="pauseEnd">Terminar pausa</button>`
-    : `<p class="muted" style="margin-top:0;font-size:14px">Si estás enfermo, lesionado o de viaje: sin castigos y con la racha congelada. Te quedan <b>${left}</b> de ${PAUSE_PER_MONTH} días este mes.</p>
+    : `<p class="muted" style="margin-top:0;font-size:14px">Si estás enfermo, lesionado o de viaje: sin castigos y con la racha congelada. Te quedan <b>${left}</b> de ${pausePerMonth()} días este mes.</p>
       <div class="grid2"><select id="pauseDays">${Array.from({ length: Math.max(1, left) }, (_, i) => `<option value="${i + 1}" ${pauseSel === i + 1 ? 'selected' : ''}>${i + 1} día${i ? 's' : ''}</option>`).join('')}</select>
         <select id="pauseReason">${Object.entries(PAUSE_REASONS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
       <p class="center" style="font-size:14px;margin:8px 0 0">${pauseCover(today(), pauseEndFor(Math.min(pauseSel, Math.max(1, left))))}</p>
@@ -228,54 +231,87 @@ const COMMISSIONS = [
   ['Hacer algo amable por alguien', 'Jean, Gran Maestra en funciones'],
 ];
 
+// Solo Leveling: same tasks (same index), issued by the System.
+const COMMISSIONS_SL = ['Recuperación', 'Movilidad', 'Exploración', 'Registro', 'Orden', 'Descanso', 'Nutrición', 'Hábito', 'Respiración', 'Resistencia', 'Conocimiento', 'Vínculos'];
+const commFrom = (i) => (S.theme === 'varka' ? COMMISSIONS[i][1] : `[Sistema] ${COMMISSIONS_SL[i]}`);
+
 function todaysCommissions() {
-  const seed = [...today()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7);
-  const idx = [];
-  for (let k = 0; idx.length < 4; k++) { const i = (seed + k * 5) % COMMISSIONS.length; if (!idx.includes(i)) idx.push(i); }
-  return idx;
+  const shift = S.comm && S.comm.date === today() ? S.comm.shift || 0 : 0;
+  const seed = [...today()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7) + shift * 7;
+  const done = S.comm && S.comm.date === today() ? S.comm.done : [];
+  const idx = [...done];
+  for (let k = 0; idx.length < 4 && k < 200; k++) { const i = (seed + k * 5) % COMMISSIONS.length; if (!idx.includes(i)) idx.push(i); }
+  return idx.slice(0, 4);
 }
 
-function commissionDone(i) {
+function commissionDone(i, delegated) {
   if (!S.comm || S.comm.date !== today()) S.comm = { date: today(), done: [], bonus: false };
   if (S.comm.done.includes(i)) return;
+  if (delegated && (!hasSkill('Autoridad del Gobernante') || S.comm.delegated)) return;
   S.comm.done.push(i);
-  gainProto(10);
-  const xp = gainXP(akaOn() && S.aka && S.aka.darshan === 'amurta' ? 23 : 15);
-  hitBoss('commission');
-  let msg = `[${COMMISSIONS[i][0]}]\n\n"¡Gracias, caballero!" — ${COMMISSIONS[i][1]}\n\nXP +${xp}`;
+  dayLog().comm = S.comm.done.length;
+  let msg;
+  if (delegated) {
+    S.comm.delegated = true;
+    msg = `[${COMMISSIONS[i][0]}]\n\n[Autoridad del Gobernante]\nEncargo delegado: cuenta como hecho, sin XP.`;
+  } else {
+    gainProto(10);
+    const xp = gainXP(darshanOn('amurta') ? 23 : 15, 'commission');
+    hitBoss('commission');
+    masteryEvent('side', null);
+    msg = TT(`[${COMMISSIONS[i][0]}]\n\n[Misión menor completada]\n\nXP +${xp}`, `[${COMMISSIONS[i][0]}]\n\n"¡Gracias, caballero!" — ${COMMISSIONS[i][1]}\n\nXP +${xp}`);
+  }
   if (S.comm.done.length === 4 && !S.comm.bonus) {
     S.comm.bonus = true;
     gainProto(20);
     const g = gainGold(100);
-    msg += `\n\n<b>Encargos diarios completos</b>\nKatheryne te entrega la recompensa del Gremio: Mora +${g}`;
+    msg += TT(`\n\n<b>Misiones menores completas</b>\nRecompensa del Sistema: Oro +${g}`, `\n\n<b>Encargos diarios completos</b>\nKatheryne te entrega la recompensa del Gremio: Mora +${g}`);
   }
-  notify('Encargo Completado', msg);
+  notify(TT('Misión Completada', 'Encargo Completado'), msg);
   save(); render();
 }
 
 function viewCommissions() {
-  if (S.theme !== 'varka') return '';
   const done = S.comm && S.comm.date === today() ? S.comm.done : [];
-  return `<div class="win"><div class="win-title">Encargos Diarios</div>
-    <p class="muted" style="margin-top:0;font-size:14px">Del Gremio de Aventureros. Cada uno: +10 💎 y 15 XP. Los 4: +20 💎 y Mora extra.</p>
-    ${todaysCommissions().map((i) => `<div class="goal ${done.includes(i) ? 'done' : ''}"><span class="name">${COMMISSIONS[i][0]}<br><small class="muted">${COMMISSIONS[i][1]}</small></span>
-      ${done.includes(i) ? '<span class="check">✔</span>' : `<button class="btn small" data-comm="${i}">Hecho</button>`}</div>`).join('')}
+  const canDelegate = hasSkill('Autoridad del Gobernante') && !(S.comm && S.comm.date === today() && S.comm.delegated);
+  return `<div class="win" id="comms"><div class="win-title">${TT('Misiones Menores', 'Encargos Diarios')}</div>
+    <p class="muted" style="margin-top:0;font-size:14px">${TT('Hábitos cortos asignados por el Sistema. Cada una: 15 XP. Las 4: oro extra.', 'Del Gremio de Aventureros. Cada uno: +10 💎 y 15 XP. Los 4: +20 💎 y Mora extra.')}</p>
+    ${todaysCommissions().map((i) => `<div class="goal ${done.includes(i) ? 'done' : ''}"><span class="name">${COMMISSIONS[i][0]}<br><small class="muted">${commFrom(i)}</small></span>
+      ${done.includes(i) ? '<span class="check">✔</span>' : `${canDelegate ? `<button class="btn small" data-commdel="${i}" title="Autoridad del Gobernante">Delegar</button>` : ''}<button class="btn small" data-comm="${i}">Hecho</button>`}</div>`).join('')}
     <p class="center muted" style="font-size:13px;margin:6px 0 0">${done.length} / 4</p>
   </div>`;
 }
 
 /* ================= SEASONS ================= */
 
-const SEASON_LEVELS = 30, SEASON_STEP = 120;
-const SEASON_PTS = { study: 40, daily: 100, routine: 60, dungeon: 80, secret: 50, emergency: 50, test: 40, side: 20, journal: 20, commission: 15, boss: 150 };
+// v2: 50 levels. Levels 1–30 keep their cost (120 each) and rewards; 31–50 cost 160 each.
+const SEASON_LEVELS = 50, SEASON_STEP = 120, SEASON_STEP_HI = 160;
+const seasonPtsFor = (lv) => (lv <= 30 ? lv * SEASON_STEP : 30 * SEASON_STEP + (lv - 30) * SEASON_STEP_HI);
+const seasonStepOf = (lv) => (lv <= 30 ? SEASON_STEP : SEASON_STEP_HI);
+const SEASON_PTS = { goal: 40, study: 40, daily: 100, routine: 60, dungeon: 80, secret: 50, emergency: 50, test: 40, side: 20, journal: 20, commission: 15, boss: 150 };
 const SEASON_NAMES = ['del Despertar', 'de la Puerta Roja', 'del Castillo del Demonio', 'de las Hormigas de Jeju', 'del Monarca', 'de los Cazadores',
   'de la Mazmorra Doble', 'de los Gremios', 'de las Sombras', 'del Rango S', 'de la Reevaluación', 'del Nivel Nacional'];
 const SEASON_NAMES_VARKA = ['del Viento del Oeste', 'del Bosque Susurrante', 'del Espinadragón', 'de la Expedición', 'del Cabo del Juramento', 'del Lobo del Norte',
   'de Barbatos', 'del Viñedo del Amanecer', 'del Valle Estelar', 'de la Orden', 'de Wolvendom', 'del Gran Maestro'];
 const seasonName = () => `Temporada ${(S.theme === 'varka' ? SEASON_NAMES_VARKA : SEASON_NAMES)[+today().slice(5, 7) - 1]}`;
 
+const tpGift = () => { S.tree.bonus = (S.tree.bonus || 0) + 1; };
+const SEASON_HI = {
+  31: ['🪙 400 de oro', () => gainGold(400)], 32: ['⚗️ Elixir de Maestría', () => addItem('tonic')],
+  33: ['✨ Aura de nombre', () => giveCosm('aura_cyan')], 34: ['🧪 Poción de HP + 🔷 MP', () => { addItem('hp'); addItem('mp'); }],
+  35: ['⭐ +1 punto de talento', tpGift], 36: ['🎁 Caja Aleatoria ×2', () => addItem('box', 2)],
+  37: ['💧 Poción de Fatiga ×2', () => addItem('fat', 2)], 38: ['🖼️ Marco para la tarjeta', () => giveCosm('frame_hex')],
+  39: ['⚗️ Elixir de Maestría', () => addItem('tonic')], 40: ['🏅 Título «Veterano de Temporada» + 💠 Piedra Rúnica', () => { addItem('stone'); unlockTitle('seasonvet'); }],
+  41: ['🪙 600 de oro', () => gainGold(600)], 42: ['🎁 Caja Aleatoria ×2', () => addItem('box', 2)],
+  43: ['✨ Aura de nombre', () => giveCosm('aura_violet')], 44: ['⚗️ Elixir de Maestría ×2', () => addItem('tonic', 2)],
+  45: ['⭐ +1 punto de talento', tpGift], 46: ['✨ Aura de nombre', () => giveCosm('aura_crimson')],
+  47: ['🪙 800 de oro', () => gainGold(800)], 48: ['🖼️ Marco para la tarjeta', () => giveCosm('frame_rune')],
+  49: ['💠 Piedra Rúnica', () => addItem('stone')],
+  50: ['👑 Título «Leyenda de Temporada» + aura exclusiva + ⭐ punto de talento', () => { unlockTitle('seasonlegend'); giveCosm('aura_gold'); tpGift(); S.seasonLegends = (S.seasonLegends || 0) + 1; }],
+};
 function seasonReward(lv) {
-  if (lv === SEASON_LEVELS) return { label: '🏆 Título «Campeón de Temporada» + Piedra Rúnica', give: () => { addItem('stone'); unlockTitle('season'); S.seasonWins = (S.seasonWins || 0) + 1; } };
+  if (SEASON_HI[lv]) return { label: SEASON_HI[lv][0], give: SEASON_HI[lv][1] };
+  if (lv === 30) return { label: '🏆 Título «Campeón de Temporada» + Piedra Rúnica', give: () => { addItem('stone'); unlockTitle('season'); S.seasonWins = (S.seasonWins || 0) + 1; } };
   if (lv % 10 === 0) return { label: '💠 Piedra Rúnica', give: () => addItem('stone') };
   if (lv % 5 === 0) return { label: '🗝️ Llave + 💎 160', give: () => { addItem('key'); gainProto(160); } };
   if (lv % 3 === 0) return { label: '🎁 Caja Aleatoria', give: () => addItem('box') };
@@ -291,9 +327,9 @@ function seasonGain(kind) {
   if (!S.awakened || !S.profile) return;
   ensureSeason();
   const se = S.season;
-  se.pts += SEASON_PTS[kind] || 0;
+  se.pts += Math.round((SEASON_PTS[kind] || 0) * (1 + fx('season:' + kind) + fx('season:all')));
   const got = [];
-  while (se.lvl < SEASON_LEVELS && se.pts >= (se.lvl + 1) * SEASON_STEP) {
+  while (se.lvl < SEASON_LEVELS && se.pts >= seasonPtsFor(se.lvl + 1)) {
     se.lvl++;
     const r = seasonReward(se.lvl);
     r.give();
@@ -307,15 +343,16 @@ function viewSeason() {
   const se = S.season;
   const end = new Date(); end.setMonth(end.getMonth() + 1, 1); end.setHours(0, 0, 0, 0);
   const days = Math.ceil((end - Date.now()) / 864e5);
-  const into = se.pts - se.lvl * SEASON_STEP;
+  const into = se.pts - seasonPtsFor(se.lvl), step = seasonStepOf(se.lvl + 1);
   const next = [];
   for (let lv = se.lvl + 1; lv <= Math.min(SEASON_LEVELS, se.lvl + 4); lv++) next.push(`<div class="row" style="font-size:14px;padding:2px 0"><span class="muted">Nivel ${lv}</span><span>${seasonReward(lv).label}</span></div>`);
+  const milestones = [30, 40, 50].filter((lv) => lv > se.lvl + 4).map((lv) => `<div class="row" style="font-size:13px;padding:2px 0"><span class="muted">Hito · nivel ${lv}</span><span>${seasonReward(lv).label}</span></div>`).join('');
   return `<div class="win"><div class="win-title">Pase de Temporada</div>
     <p class="center" style="margin-top:0"><b>${seasonName()}</b><br><span class="muted" style="font-size:14px">Termina en ${days} día${days === 1 ? '' : 's'}</span></p>
     <div class="row"><span class="label">Nivel</span><b class="gold" style="font-size:22px">${se.lvl} / ${SEASON_LEVELS}</b></div>
-    ${se.lvl < SEASON_LEVELS ? `${bar('', into, SEASON_STEP)}<div class="muted" style="font-size:13px;text-align:right">${into} / ${SEASON_STEP} puntos</div>${next.join('')}` : '<p class="center" style="color:var(--accent)">✔ ¡Pase completo! Campeón de esta temporada.</p>'}
+    ${se.lvl < SEASON_LEVELS ? `${bar('', into, step)}<div class="muted" style="font-size:13px;text-align:right">${into} / ${step} puntos</div>${next.join('')}${milestones}` : '<p class="center" style="color:var(--accent)">✔ ¡Pase completo! Leyenda de esta temporada.</p>'}
     <details><summary class="muted" style="font-size:14px">¿Cómo sumo puntos?</summary>
-      <p style="font-size:14px">Diaria 100 · Jefe semanal 150 · Mazmorra 80 · Rutina 60 · Misión secreta 50 · Emergencia 50 · Prueba 40 · Secundaria 20 · Diario 20 · Encargo 15.<br>Cada mes empieza una temporada nueva desde cero.</p></details>
+      <p style="font-size:14px">Diaria 100 · Jefe semanal 150 · Mazmorra 80 · Rutina 60 · Misión secreta 50 · Emergencia 50 · Prueba 40 · Secundaria 20 · Diario 20 · Encargo 15 · Meta semanal 40.<br>Niveles 1–30: 120 puntos cada uno; 31–50: 160. Cada mes empieza una temporada nueva desde cero.</p></details>
   </div>`;
 }
 
@@ -417,8 +454,11 @@ const WEEKLY_REQUESTS = [
   ['Dahlia', 'Diácono de la Iglesia', 'A veces la mejor ayuda es escuchar.', 'Tené una conversación larga y sin pantallas con alguien.', 'social'],
 ];
 
+const wreqList = () => (S.theme === 'varka' ? WEEKLY_REQUESTS : WEEKLY_REQUESTS_SL);
+const wreqRerolls = () => 1 + Math.min(2, fx('wreqRerolls'));
+
 function ensureWeeklyRequest() {
-  if (S.theme !== 'varka' || !S.profile) return;
+  if (!S.profile) return;
   const wk = weekStart();
   if (S.wreq && S.wreq.week === wk) return;
   const prev = S.wreq ? S.wreq.idx : -1;
@@ -430,7 +470,8 @@ function ensureWeeklyRequest() {
 
 function rerollWeeklyRequest() {
   const w = S.wreq;
-  if (!w || w.done || w.rerolled) return;
+  if (!w || w.done || (w.rerolls || (w.rerolled ? 1 : 0)) >= wreqRerolls()) return;
+  w.rerolls = (w.rerolls || (w.rerolled ? 1 : 0)) + 1;
   let idx;
   do idx = Math.floor(Math.random() * WEEKLY_REQUESTS.length); while (idx === w.idx);
   w.idx = idx; w.rerolled = true;
@@ -441,7 +482,7 @@ function completeWeeklyRequest() {
   const w = S.wreq;
   if (!w || w.done) return;
   w.done = true;
-  const [who] = WEEKLY_REQUESTS[w.idx];
+  const [who] = wreqList()[w.idx];
   S.friends = S.friends || {};
   S.friends[who] = (S.friends[who] || 0) + 1;
   S.wreqDone = (S.wreqDone || 0) + 1;
@@ -450,26 +491,27 @@ function completeWeeklyRequest() {
   addItem('box');
   hitBoss('secret');
   dayLog().wreq = who;
-  notify('Petición Semanal', `"¡Gracias! Mondstadt tiene suerte de tenerte."\n— ${who}\n\nRecompensas:\n• XP +${xp}\n• Cofre de Mondstadt ×1\n• Amistad con ${who}: ${S.friends[who]}`);
+  masteryEvent('side', null, 3);
+  notify('Petición Semanal', `${TT('"Gracias. Se nota que no sos el mismo de antes."', '"¡Gracias! Mondstadt tiene suerte de tenerte."')}\n— ${who}\n\nRecompensas:\n• XP +${xp}\n• Caja Aleatoria ×1\n• ${TT('Confianza', 'Amistad')} con ${who}: ${S.friends[who]}`);
   save(); render();
 }
 
 function viewWeeklyRequest() {
-  if (S.theme !== 'varka') return '';
   ensureWeeklyRequest();
   const w = S.wreq;
-  if (!w) return '';
-  const [who, role, quote, task, kind] = WEEKLY_REQUESTS[w.idx];
+  if (!w || !wreqList()[w.idx]) return '';
+  const [who, role, quote, task, kind] = wreqList()[w.idx];
+  const rr = (w.rerolls || (w.rerolled ? 1 : 0));
   const end = new Date(w.week + 'T00:00'); end.setDate(end.getDate() + 7);
   const days = Math.ceil((end - Date.now()) / 864e5);
-  return `<div class="win"><div class="win-title">Petición Semanal</div>
+  return `<div class="win" id="wreq"><div class="win-title">Petición Semanal</div>
     <p class="center" style="margin-top:0"><b>${who}</b><br><span class="muted" style="font-size:14px">${role}</span></p>
     <p style="font-style:italic;font-size:15px">"${quote}"</p>
     <p style="margin:6px 0"><b>${task}</b> <span class="tag">${kind}</span></p>
-    <p class="muted" style="font-size:13px;margin:4px 0">Recompensa: 300 XP · 160 💎 · Cofre · +1 amistad con ${who}${w.done ? '' : ` · Quedan ${days} día${days === 1 ? '' : 's'}`}</p>
-    ${w.done ? `<p class="center" style="color:var(--accent)">✔ Completada · Amistad con ${who}: ${S.friends[who]}</p>`
+    <p class="muted" style="font-size:13px;margin:4px 0">Recompensa: 300 XP${S.theme === 'varka' ? ' · 160 💎' : ''} · Caja · +1 ${TT('confianza', 'amistad')} con ${who}${w.done ? '' : ` · Quedan ${days} día${days === 1 ? '' : 's'}`}</p>
+    ${w.done ? `<p class="center" style="color:var(--accent)">✔ Completada · ${TT('Confianza', 'Amistad')} con ${who}: ${S.friends[who]}</p>`
       : `<button class="btn block" id="wreqDone">Completada</button>
-         ${w.rerolled ? '' : '<button class="btn block small" id="wreqReroll" style="opacity:.8">Pedir otra petición (1 vez por semana)</button>'}`}
+         ${rr >= wreqRerolls() ? '' : `<button class="btn block small" id="wreqReroll" style="opacity:.8">Pedir otra petición (${wreqRerolls() - rr} cambio${wreqRerolls() - rr === 1 ? '' : 's'} esta semana)</button>`}`}
     ${S.wreqDone ? `<p class="center muted" style="font-size:13px;margin:6px 0 0">Peticiones completadas: ${S.wreqDone}</p>` : ''}
   </div>`;
 }

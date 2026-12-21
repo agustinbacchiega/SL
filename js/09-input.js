@@ -130,6 +130,11 @@ document.addEventListener('click', (ev) => {
       else guide.end = Date.now() + (guide.left ?? guideSecs(guide.steps[guide.i])) * 1000;
       render(); return;
     case 'blockOn': return activateBlock();
+    case 'ptaskRoutine':
+      if (!fxOn('penaltyRoutine') || routinesTodayCount() < 1) return;
+      S.penalty.taskDone = true; save();
+      notify('Notificación', `[${nodeName(NODE.syn_iron)}]\n\nTu rutina de hoy cuenta como ejercicio de castigo.${penaltyLeft() > 0 ? `\n\nSobrevive ${fmt(penaltyLeft())} más.` : ''}`, { danger: true });
+      checkPenalty(); render(); return;
     case 'ptaskDone':
       S.penalty.taskDone = true; save();
       if (penaltyLeft() > 0) notify('Notificación', `Ejercicio de castigo completado.\n\nSobrevive ${fmt(penaltyLeft())} más.`, { danger: true });
@@ -150,7 +155,7 @@ document.addEventListener('click', (ev) => {
     case 'export': return exportData();
     case 'import': return importData();
     case 'reset':
-      if (confirm('¿Borrar todo el progreso del Jugador?')) { S = defaultState(); save(); tab = 'status'; render(); }
+      if (confirm('¿Borrar todo el progreso del Jugador?')) { S = defaultState(); loadFailed = false; save(); tab = 'status'; render(); }
       return;
   }
 });
@@ -200,7 +205,7 @@ function importData() {
     try {
       const data = JSON.parse(await inp.files[0].text());
       if (!data || typeof data.level !== 'number') throw new Error();
-      S = Object.assign(defaultState(), data); save(); render();
+      S = migrate(normalize(Object.assign(defaultState(), data))); loadFailed = false; ensureEquipped(); save(); render();
       notify('Notificación', 'Datos importados correctamente.');
     } catch (e) { notify('Error', 'Archivo inválido.', { danger: true }); }
   };
@@ -232,7 +237,7 @@ document.addEventListener('toggle', (ev) => {
   if (!el.dataset || !el.dataset.fold || el.closest('#peek')) return;
   S.folds = S.folds || {};
   S.folds[el.dataset.fold] = el.open;
-  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
+  writeState();
 }, true);
 
 /* ================= SWIPE BETWEEN TABS ================= */

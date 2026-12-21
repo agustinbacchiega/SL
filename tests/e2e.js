@@ -184,6 +184,201 @@ const yesterday = () => { const y = new Date(); y.setDate(y.getDate() - 1); retu
     await p.context().close();
   }
 
+  /* ================= ASCENSION v2 ================= */
+
+  const { legacySave } = require('./fixture-v1.js');
+  // Opens the app with a pre-update (v1) save already in storage.
+  async function veteran(theme = 'sl') {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    page.errors = [];
+    page.on('pageerror', (e) => page.errors.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && !/fetching the script|service ?worker/i.test(m.text()) && page.errors.push(m.text()));
+    page.on('dialog', (d) => d.accept());
+    page.okAll = async () => { const msgs = []; while (await page.$('#ok')) { msgs.push((await page.textContent('#overlay .win')).replace(/\s+/g, ' ')); await page.click('#ok'); } return msgs; };
+    await page.goto(URL);
+    await page.evaluate((s) => { localStorage.clear(); localStorage.setItem('sl-system-v1', JSON.stringify(s)); }, legacySave(theme));
+    await page.reload();
+    await page.okAll();
+    return page;
+  }
+  const orig = legacySave();
+
+  // 6. Migration keeps every value of an old save and both themes render
+  {
+    const p = await veteran();
+    const st = await p.evaluate(() => JSON.parse(JSON.stringify(S)));
+    check('migración a v2', st.v === 2 && !!st.tree && !!st.dom && !!st.ai, st.v);
+    check('copia de seguridad previa a la migración', await p.evaluate(() => !!localStorage.getItem('sl-system-v1-backup-v1') && JSON.parse(localStorage.getItem('sl-system-v1-backup-v1')).v === 1));
+    const same = ['level', 'xp', 'totalDaily', 'bestStreak', 'dungeons', 'bossKills', 'title', 'name'].every((k) => st[k] === orig[k]);
+    check('nivel, XP, racha, título y contadores intactos', same, JSON.stringify(['level', 'xp', 'totalDaily', 'bestStreak', 'dungeons', 'bossKills', 'title'].map((k) => [k, st[k], orig[k]])));
+    check('inventario intacto (31 llaves)', st.inventory.key === 31 && st.inventory.box === 3 && st.inventory.stone === 1, JSON.stringify(st.inventory));
+    check('títulos, habilidades equipadas y equipo intactos', JSON.stringify(st.titles) === JSON.stringify(orig.titles) && JSON.stringify(st.equipped) === JSON.stringify(orig.equipped) && st.gear.inv.w_favonius === 1 && st.gear.primos === 2400);
+    check('pase de temporada en curso intacto', st.season.lvl === 30 && st.season.pts === 3700, JSON.stringify(st.season));
+    check('historial y diario intactos', Object.keys(st.log).length >= Object.keys(orig.log).length && Object.keys(st.journal).length === Object.keys(orig.journal).length);
+    check('ningún atributo bajó', Object.keys(orig.stats).every((k) => st.stats[k] >= orig.stats[k]), JSON.stringify(st.stats));
+    for (const theme of ['sl', 'varka']) {
+      await p.evaluate((t) => { S.theme = t; render(); }, theme);
+      for (const t of ['status', 'quests', 'routines', 'inventory', 'more']) { await p.click(`[data-tab=${t}]`); await p.okAll(); }
+      await p.click('[data-tab=routines]'); if (await p.$('[data-rtab=study]')) { await p.click('[data-rtab=study]'); await p.click('[data-rtab=train]'); }
+    }
+    check('ambos temas cargan todas las pestañas sin errores', p.errors.length === 0, p.errors.join(' | '));
+    const imp = await p.evaluate((s) => { const x = migrate(normalize(Object.assign(defaultState(), s))); return x.v === 2 && x.inventory.key === 31 && !!x.tree.nodes; }, legacySave());
+    check('importar un archivo viejo pasa por la migración', imp);
+    await p.context().close();
+  }
+
+  // 7. Skill trees: awakening, talent points, branches, mastery and actives
+  {
+    const p = await veteran();
+    await p.evaluate(() => { save(); });
+    await p.okAll();
+    const t0 = await p.evaluate(() => ({ free: tpFree(), aw: !!S.tree.aw.str1, earned: tpEarned() }));
+    check('puntos de talento derivados del progreso previo', t0.earned >= 10 && t0.free === t0.earned, JSON.stringify(t0));
+    check('condición de despertar se cumple con datos reales', t0.aw);
+    const locked = await p.evaluate(() => nodeState(NODE.int3a));
+    check('habilidad sin atributo suficiente queda bloqueada', locked === 'locked', locked);
+    await p.click('[data-tab=status]');
+    await p.evaluate(() => { S.folds = S.folds || {}; });
+    if (!(await p.$eval('[data-fold=tree]', (d) => d.open))) await p.click('[data-fold=tree] > summary');
+    await p.click('[data-tnode=str1]'); await p.click('[data-tunlock=str1]'); await p.okAll();
+    const t1 = await p.evaluate(() => ({ on: hasNode('str1'), free: tpFree() }));
+    check('desbloquear gasta puntos de talento', t1.on && t1.free === t0.free - 1, JSON.stringify(t1));
+    const pre = await p.evaluate(() => nodeState(NODE.str3a));
+    check('requiere la habilidad previa', pre === 'locked', pre);
+    await p.evaluate(() => { unlockNode('str2'); unlockNode('str3a'); });
+    await p.okAll();
+    const br = await p.evaluate(() => ({ a: hasNode('str3a'), b: nodeState(NODE.str3b) }));
+    check('ramas alternativas: elegir una bloquea la otra', br.a && br.b === 'blocked', JSON.stringify(br));
+    const mx = await p.evaluate(() => { const before = mxLvl('str1'); for (let i = 0; i < 6; i++) masteryEvent('routine', 'str', 2); return { before, after: mxLvl('str1'), pts: mxPts('str1') }; });
+    await p.okAll();
+    check('maestría sube con la actividad de su rama', mx.after > mx.before && mx.pts >= 12, JSON.stringify(mx));
+    const sc = await p.evaluate(() => { const base = fx('real:push'); return { base, scaled: base > 0.1 }; });
+    check('la maestría escala el efecto pasivo', sc.scaled, JSON.stringify(sc));
+    const ton = await p.evaluate(() => { S.inventory.tonic = 1; const b = mxPts('str2'); useTonic('str2'); return mxPts('str2') - b; });
+    await p.okAll();
+    check('Elixir de Maestría suma 20', ton === 20, ton);
+    const act = await p.evaluate(() => { S.mp = maxMP(); S.bossKills = Math.max(S.bossKills, 2); save(); unlockNode('strA'); ensureBoss(); S.boss.hp = S.boss.max; S.boss.defeated = false; const mp = S.mp; useActive('strA'); const hp = S.boss.hp; hitBoss('routine'); return { mpUsed: mp - S.mp, dmg: hp - S.boss.hp, want: Math.round(60 * (1 + fx('boss:routine') + 0.5)), cd: activeBlocked(NODE.strA) }; });
+    await p.okAll();
+    check('habilidad activa: MP, efecto y enfriamiento', act.mpUsed === 50 && act.dmg === act.want && act.dmg > 60 * 1.5 && /Disponible/.test(act.cd), JSON.stringify(act));
+    const trial = await p.evaluate(() => { const n = NODE.str4; S.stats.str = 40; S.routineLog = S.routineLog.concat(Array.from({ length: 15 }, () => ({ date: '2026-01-01', id: 'igris' }))); startTreeTrial('str4'); const tr = !!S.tree.trial; S.tree.trial.steps.forEach((_, i) => treeTrialStep(i)); save(); return { tr, won: trialWon(n), aw: awakened(n) }; });
+    await p.okAll();
+    check('prueba de despertar de un día', trial.tr && trial.won && trial.aw, JSON.stringify(trial));
+    check('sin errores (árbol)', p.errors.length === 0, p.errors.join(' | '));
+    await p.context().close();
+  }
+
+  // 8. Personal analysis and adaptive quest engine
+  {
+    const p = await veteran();
+    const ins = await p.evaluate(() => insights().map((x) => x.id));
+    check('análisis detecta el ejercicio que falla', ins.includes('hardex'), ins.join(','));
+    check('análisis detecta el día de la semana problemático', ins.includes('weekday'), ins.join(','));
+    check('análisis detecta el atributo menos trabajado', ins.includes('branch') || ins.includes('gap'), ins.join(','));
+    const txt = await p.evaluate(() => insights().find((x) => x.id === 'hardex').text);
+    check('las observaciones citan datos reales', /\d+%/.test(txt) && /\d/.test(txt), txt);
+    const g = await p.evaluate(() => { ensureWeekGoals(); return S.ai.week.goals.map((x) => ({ k: x.kind, t: x.target, why: x.why })); });
+    check('3 metas semanales con su porqué', g.length === 3 && g.every((x) => x.why && x.t > 0), JSON.stringify(g));
+    check('una meta apunta a la rama más débil', g.some((x) => x.k === 'weak'), JSON.stringify(g.map((x) => x.k)));
+    const before = await p.evaluate(() => S.targets.run);
+    await p.evaluate(() => applyAdjust('run')); await p.okAll();
+    check('ajuste de carga sugerido se aplica', (await p.evaluate(() => S.targets.run)) < before);
+    const eng = await p.evaluate(() => enginePlan().list.map((x) => x.id));
+    check('motor de misiones prioriza la diaria', eng[0] === 'daily', eng.join(','));
+    const tired = await p.evaluate(() => { S.fatigue = 85; S.engine.day = null; return enginePlan().list.map((x) => ({ id: x.id, why: x.why })); });
+    check('con fatiga alta recomienda recuperación', tired.some((x) => x.id === 'routine' && /fatiga/i.test(x.why)) || tired.some((x) => x.id === 'restday'), JSON.stringify(tired));
+    const rep = await p.evaluate(() => { S.fatigue = 10; S.engine = { hist: {}, followed: 0 }; const a = enginePlan().list.map((x) => x.id); S.engine.rec.date = '2000-01-01'; S.engine.day = null; enginePlan(); S.engine.rec.date = '2000-01-01'; S.engine.day = null; const b = enginePlan().list.map((x) => x.id); return { a, b, hist: S.engine.hist }; });
+    check('evita repetir recomendaciones ignoradas', Object.values(rep.hist).some((v) => v >= 2), JSON.stringify(rep));
+    const fresh = await newPlayer(browser);
+    const low = await fresh.evaluate(() => insights().find((x) => x.id === 'coverage'));
+    check('sin historial suficiente lo dice en vez de inventar', !!low && /pocos registros/.test(low.text));
+    await fresh.context().close();
+    check('sin errores (análisis)', p.errors.length === 0, p.errors.join(' | '));
+    await p.context().close();
+  }
+
+  // 9. Domain economy and variety
+  {
+    const p = await veteran();
+    const n = await p.evaluate(() => Object.keys(DOMAIN_TYPES).length);
+    check('12 tipos de mazmorra (11 nuevos)', n === 12, n);
+    const s1 = await p.evaluate(() => { enterDomain('siege'); return { keys: S.inventory.key, type: S.daily.dungeon.type, steps: S.daily.dungeon.steps.length }; });
+    await p.okAll();
+    check('mazmorra de 2 llaves cobra 2', s1.keys === 29 && s1.type === 'siege' && s1.steps === 5, JSON.stringify(s1));
+    const bl = await p.evaluate(() => domBlocked('gate'));
+    check('una mazmorra abierta por vez', /abierta/.test(bl), bl);
+    await p.evaluate(() => { S.daily.dungeon.steps.forEach((_, i) => dungeonStep(i)); }); await p.okAll();
+    await p.evaluate(() => { enterDomain('abyss'); for (let i = 0; i < 6; i++) dungeonStep(S.daily.dungeon.steps.length - 1); }); await p.okAll();
+    const ab = await p.evaluate(() => ({ waves: S.daily.dungeon.steps.length, best: S.dom.best.abyss, box: S.inventory.box }));
+    check('abismo: oleadas infinitas y récord', ab.waves === 7 && ab.best === 6, JSON.stringify(ab));
+    const r = await p.evaluate(() => { const b = S.inventory.box; clearDungeon(true); return { done: S.daily.dungeon.done, box: S.inventory.box - b }; });
+    const rm = await p.okAll();
+    check('retirarse cobra lo hecho', r.done && r.box >= 1 && rm.some((m) => /retiraste/.test(m)), JSON.stringify(r));
+    const lim = await p.evaluate(() => domBlocked('gate'));
+    check('límite de 2 mazmorras por día', /Límite/.test(lim), lim);
+    const cap = await p.evaluate(() => { const k = S.inventory.key; S.inventory.box = 60; for (let i = 0; i < 60; i++) useItem('box'); const got = dropKey(); return { before: k, after: S.inventory.key, got }; });
+    await p.okAll();
+    check('con 15+ llaves las llaves al azar se convierten', cap.after === cap.before && /oro/.test(cap.got), JSON.stringify(cap));
+    const below = await p.evaluate(() => { S.inventory.key = 3; const g = dropKey(); return { k: S.inventory.key, g }; });
+    check('debajo del tope las llaves se siguen ganando', below.k === 4, JSON.stringify(below));
+    const sec = await p.evaluate(() => { const a = domSecretOk('echo'); S.titles.push('double'); S.title = 'double'; return { a, b: domSecretOk('echo') }; });
+    check('mazmorra secreta se revela con su título', !sec.a && sec.b, JSON.stringify(sec));
+    check('sin errores (mazmorras)', p.errors.length === 0, p.errors.join(' | '));
+    await p.context().close();
+  }
+
+  // 10. Season pass 50 levels, compatible with the season in progress
+  {
+    const p = await veteran();
+    const lbl30 = await p.evaluate(() => seasonReward(30).label);
+    check('recompensas 1–30 sin cambios', /Campeón de Temporada/.test(lbl30) && /Llave/.test(await p.evaluate(() => seasonReward(5).label)), lbl30);
+    const s = await p.evaluate(() => { seasonGain('daily'); seasonGain('daily'); return { lvl: S.season.lvl, pts: S.season.pts }; });
+    const sm = await p.okAll();
+    check('el pase sigue desde el nivel 30', s.lvl === 31 && sm.some((m) => /Nivel 31/.test(m)), JSON.stringify(s));
+    const kinds = await p.evaluate(() => { const set = new Set(); for (let lv = 31; lv <= 50; lv++) set.add(seasonReward(lv).label.split(' ')[0]); return [...set]; });
+    check('recompensas variadas (no solo oro/XP)', kinds.length >= 7, kinds.join(' '));
+    const end = await p.evaluate(() => { S.season.pts = 99999; seasonGain('daily'); return { lvl: S.season.lvl, legend: S.titles.includes('seasonlegend'), vet: S.titles.includes('seasonvet'), aura: S.cosm.owned.includes('aura_gold'), tp: S.tree.bonus }; });
+    await p.okAll();
+    check('hitos 40 y 50: títulos, cosméticos y talento', end.lvl === 50 && end.legend && end.vet && end.aura && end.tp >= 3, JSON.stringify(end));
+    check('sin errores (temporada)', p.errors.length === 0, p.errors.join(' | '));
+    await p.context().close();
+  }
+
+  // 11. Solo Leveling now has the Favonius-only systems, with its own theme
+  {
+    const p = await veteran('sl');
+    await p.click('[data-tab=quests]'); await p.okAll();
+    const q = await p.textContent('#app');
+    check('SL: mensaje diario, misiones menores y petición semanal', /Mensaje del Sistema/i.test(q) && /Misiones Menores/i.test(q) && /Petición Semanal/i.test(q));
+    check('SL: petición de un personaje de Solo Leveling', await p.evaluate(() => WEEKLY_REQUESTS_SL.some((r) => r[0] === wreqList()[S.wreq.idx][0])));
+    await p.okAll(); await p.click('[data-tab=routines]'); await p.okAll();
+    check('SL: estudio y Protocolo de Rango S en Rutinas', !!(await p.$('[data-rtab=study]')) && /Protocolo de Rango S/i.test(await p.textContent('#app')));
+    await p.click('[data-rtab=study]');
+    await p.click('[data-darshan=rtawahist]'); await p.okAll();
+    check('SL: especialidad con mentor propio', /Choi Jong-In/.test(await p.textContent('#app')));
+    const quotes = await p.evaluate(() => { const seen = new Set(); for (let i = 0; i < SYSTEM_QUOTES.length; i++) seen.add(cycleIndex(SYSTEM_QUOTES.length, SYSTEM_QUOTES.length * 14 + i, 1)); const L = SYSTEM_QUOTES.length; let joins = 0; for (let r = 1; r < 40; r++) if (cycleIndex(L, r * L - 1, 1) === cycleIndex(L, r * L, 1)) joins++; return { n: L, uniq: seen.size, joins, vk: VARKA_LETTERS.length + VARKA_LETTERS_EXTRA.length }; });
+    check('frases diarias sin repetir hasta agotar el ciclo', quotes.n >= 60 && quotes.uniq === quotes.n && quotes.joins === 0 && quotes.vk >= 50, JSON.stringify(quotes));
+    const tit = await p.evaluate(() => { const n = Object.values(TITLES).filter((t) => /^Toda la XP|^XP de|^Oro/.test(t.bonus)).length; return n; });
+    check('títulos con efecto solo de XP/oro reducidos a los finales', tit <= 6, tit);
+    const comm = await p.evaluate(() => { S.equipped.push('Autoridad del Gobernante'); S.level = 50; const i = todaysCommissions()[0]; commissionDone(i, true); return S.comm.done.includes(i) && S.comm.delegated; });
+    await p.okAll();
+    check('Autoridad del Gobernante delega un encargo', comm);
+    check('sin errores (paridad SL)', p.errors.length === 0, p.errors.join(' | '));
+    await p.context().close();
+  }
+
+  // 12. Unreadable storage is never overwritten
+  {
+    const ctx = await browser.newContext();
+    const p = await ctx.newPage();
+    await p.goto(URL);
+    await p.evaluate(() => { localStorage.clear(); localStorage.setItem('sl-system-v1', '{"level": 40, broken'); });
+    await p.reload();
+    await p.evaluate(() => { save(); });
+    check('partida ilegible no se sobrescribe', (await p.evaluate(() => localStorage.getItem('sl-system-v1'))) === '{"level": 40, broken');
+    await ctx.close();
+  }
+
   await browser.close();
   console.log(failures ? `\n${failures} prueba(s) fallaron` : '\nTodas las pruebas pasaron');
   process.exit(failures ? 1 : 0);
