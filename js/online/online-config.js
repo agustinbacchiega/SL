@@ -6,6 +6,6 @@
 // data is Row Level Security (supabase/migrations). Never put a secret or service_role key here.
 // While they are empty the app is SOLO only and shows no trace of ONLINE.
 const ONLINE_CONFIG = {
-  url: '', // https://xxxxxxxx.supabase.co
-  key: '', // publishable (sb_publishable_…) or anon key
+  url: 'https://ealxcaqwqjrvtguftqye.supabase.co',
+  key: 'sb_publishable_YX-m49cqerb5mEcEGpzKWQ_jQxnQIi5', // public by design
 };

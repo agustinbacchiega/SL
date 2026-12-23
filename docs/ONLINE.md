@@ -4,6 +4,8 @@ SOLO es la base: funciona sin cuenta, sin Internet y sin backend. ONLINE se agre
 
 ## Puesta en marcha
 
+El proyecto `ascension` (São Paulo, plan gratuito) ya existe, con los pasos 1, 2 y 5 hechos. Lo que sigue sirve para completarlo o para montar otro desde cero.
+
 ### 1. Crear el proyecto
 
 En [supabase.com](https://supabase.com/dashboard) → *New project*. Guardá la contraseña de la base: no va en el repositorio.
@@ -12,11 +14,11 @@ En [supabase.com](https://supabase.com/dashboard) → *New project*. Guardá la 
 
 *SQL Editor → New query*. Pegá y ejecutá **en este orden** cada archivo de `supabase/migrations/`:
 
-1. `20261223000001_schema.sql`
-2. `20261223000002_security.sql`
-3. `20261223000003_hunters.sql`
-4. `20261223000004_guilds.sql`
-5. `20261223000005_missions.sql`
+1. `20261223234009_schema.sql`
+2. `20261223234022_security.sql`
+3. `20261223234054_hunters.sql`
+4. `20261223234100_guilds.sql`
+5. `20261223234147_missions.sql`
 
 Son para un proyecto nuevo: crean todo y no borran nada. Con la CLI es equivalente: `supabase link --project-ref …` y `supabase db push`.
 
