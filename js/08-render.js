@@ -87,7 +87,8 @@ function render() {
   const app = $('#app');
   // Keep folded windows as the user left them, even if a toggle event hasn't fired yet.
   app.querySelectorAll('details[data-fold]').forEach((d) => { S.folds = S.folds || {}; S.folds[d.dataset.fold] = d.open; });
-  if (!S.awakened) { $('#tabs').hidden = true; app.innerHTML = viewAwaken(); bindAwaken(); return; }
+  if (onTakeover(app)) return;
+  if (!S.awakened) { $('#tabs').hidden = true; app.innerHTML = introDone ? viewAwaken() : viewIntro(); if (introDone) bindAwaken(); return; }
   if (!S.profile || evalDraft) { $('#tabs').hidden = true; app.innerHTML = themed(viewEval()); return; }
   if (guide) { $('#tabs').hidden = true; app.innerHTML = themed(viewGuide()); return; }
   $('#tabs').hidden = false;
@@ -123,6 +124,18 @@ function viewInventoryTab() {
   const opts = [['items', 'Inventario'], ...(v ? [['gear', 'Equipo']] : []), ['shop', 'Tienda']];
   const seg = `<div class="seg">${opts.map(([k, l]) => `<button data-inv="${k}" class="${invTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   return seg + (invTab === 'shop' ? viewShop() : invTab === 'gear' ? viewGear() : viewInventory());
+}
+
+// First thing a new player sees. No account, no network: BEGIN leads straight to SOLO.
+let introDone = false;
+function viewIntro() {
+  return `<div class="awaken"><div class="win intro">
+    <div class="big-level">ASCENSION</div>
+    <div class="label flicker" style="margin-top:14px">System initialising</div>
+    <div class="bar"><i></i></div>
+    <div class="intro-in"><p class="msg"><b>WELCOME, HUNTER.</b><br><br>Un nuevo Sistema fue activado.</p>
+    <button class="btn block" id="begin">Begin</button></div>
+  </div></div>`;
 }
 
 function viewAwaken() {
@@ -364,7 +377,7 @@ function viewProfile() {
 
 function viewStatus() {
   const t = S.title ? TITLES[S.title].name : 'Ninguno';
-  return `<div class="win"><div class="win-title">Estado</div>
+  return `${viewModeSwitch()}<div class="win"><div class="win-title">Estado</div>
     <div class="row">
       <div><div class="big-level">${S.level}</div><div class="label">Nivel</div></div>
       <div style="text-align:right">

@@ -22,7 +22,7 @@ function restoreSnapshot(k) {
   if (!s || !s.data || !confirm(`¿Volver a la copia del ${shortDate(s.date)} (nivel ${s.level})? Lo hecho después se pierde.`)) return;
   exportData(); // a copy of the current state first, just in case
   S = hydrate(s.data);
-  loadFailed = false; ensureEquipped(); save(); render();
+  loadFailed = false; ensureEquipped(); save(); onSoloRestored(); render();
   notify('Notificación', `Partida restaurada a la copia del ${shortDate(s.date)}.\n\nAntes se descargó un respaldo del estado que tenías.`);
 }
 

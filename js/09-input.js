@@ -79,6 +79,7 @@ document.addEventListener('click', (ev) => {
   }
   if (d.del) { S.side = S.side.filter((q) => q.id != d.del); save(); render(); return; }
   switch (b.id) {
+    case 'begin': introDone = true; render(); return;
     case 'qnext': {
       const q = QUESTIONS[evalDraft.step], v = num($('#qnum').value);
       if (!(v >= q.num[0] && v <= q.num[1])) { $('#qerr').textContent = `Ingresá un valor entre ${q.num[0]} y ${q.num[1]}.`; return; }
@@ -205,7 +206,7 @@ function importData() {
     try {
       const data = JSON.parse(await inp.files[0].text());
       if (!data || typeof data.level !== 'number') throw new Error();
-      S = hydrate(data); loadFailed = false; ensureEquipped(); save(); render();
+      S = hydrate(data); loadFailed = false; ensureEquipped(); save(); onSoloRestored(); render();
       notify('Notificación', 'Datos importados correctamente.');
     } catch (e) { notify('Error', 'Archivo inválido.', { danger: true }); }
   };

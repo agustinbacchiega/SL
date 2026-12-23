@@ -178,6 +178,7 @@ const SAVE_CHECKS = () => [checkRealStats, checkAchievements, gmReadyNotice, che
 function save() {
   for (const fn of SAVE_CHECKS()) { if (fn) try { fn(); } catch (e) { console.warn(e); } }
   writeState();
+  try { onSoloSaved(); } catch (e) { /* ONLINE never interrupts a save */ }
 }
 function writeState() {
   if (loadFailed) return;
