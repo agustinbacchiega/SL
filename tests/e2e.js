@@ -24,6 +24,7 @@ async function newPlayer(browser, answers = ['fat', '1', '1', '1', 'knee', '30',
     return msgs;
   };
   await page.goto(URL);
+  await page.click('#begin');
   await page.fill('#nm', 'Tester'); await page.click('#yes'); await page.okAll();
   await page.click('[data-ans=m]');
   for (const v of ['25', '175', '85,5', '75']) { await page.fill('#qnum', v); await page.click('#qnext'); }

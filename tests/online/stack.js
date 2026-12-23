@@ -74,13 +74,12 @@ const gateway = http.createServer((req, res) => {
   if (req.method === 'OPTIONS') { res.writeHead(200, cors); res.end(); return; }
   const m = req.url.match(/^\/(auth|rest)\/v1(\/.*)?$/);
   if (!m) { res.writeHead(404); res.end(); return; }
-  const templ = req.url.match(/^\/auth\/v1\/verify/);
   const headers = { ...req.headers, host: '127.0.0.1' };
   if (m[1] === 'rest' && !headers.authorization) headers.authorization = `Bearer ${req.headers.apikey || ''}`;
   const up = http.request({ host: '127.0.0.1', port: PORT[m[1]], path: m[2] || '/', method: req.method, headers }, (r) => {
-    if (net_.lose > 0 && /submit_events/.test(req.url)) { net_.lose--; r.resume(); r.on('end', () => req.destroy()); return; }
+    if (net_.lose > 0 && /submit_events/.test(req.url)) { net_.lose--; r.resume(); r.on('end', () => req.socket.destroy()); return; }
     const h = { ...r.headers }; for (const k of Object.keys(h)) if (k.startsWith('access-control')) delete h[k];
-    res.writeHead(r.statusCode, templ ? h : { ...h, ...cors }); r.pipe(res);
+    res.writeHead(r.statusCode, { ...h, ...cors }); r.pipe(res);
   });
   up.on('error', () => { res.writeHead(502, cors); res.end('{}'); });
   req.pipe(up);
