@@ -7,12 +7,14 @@ const today = (d = new Date()) => {
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
 };
 
+const STATE_VERSION = 3;
+
 const freshDaily = (date) => ({ date, progress: { pushups: 0, situps: 0, squats: 0, run: 0 }, claimed: false, dungeon: null, timer: { acc: 0, start: null } });
 
 function defaultState() {
   return {
-    v: 1, awakened: false, name: '', level: 1, xp: 0, ap: 0,
-    stats: { str: 10, vit: 10, agi: 10, int: 10, per: 10 },
+    v: STATE_VERSION, awakened: false, name: '', level: 1, xp: 0, ap: 0,
+    stats: { str: 10, vit: 10, agi: 10, int: 10, per: 10, wil: 10 },
     hp: 100, mp: 10, fatigue: 0, fatigueAt: Date.now(), gold: 0,
     job: 'Ninguno', jobQuest: null, title: null, titles: [], shadows: [],
     inventory: { box: 1 },
@@ -42,16 +44,19 @@ function defaultState() {
     cosm: { owned: [], aura: null, frame: null },
     canon: { tier: {}, unlocked: {}, step: 0 }, army: { posts: {} }, heat: { rules: [], since: {} }, spec: null, raid: null, monarch: null, story: {},
     statHist: [],
+    // v3: system log, date each title was obtained, and what the last upgrade converted.
+    sys: [], titleLog: {}, upgrade: null,
   };
 }
-
-const STATE_VERSION = 2;
 
 // Fills in everything newer versions expect without touching existing values.
 // Used for saves loaded from storage and for imported files.
 function normalize(st) {
   const D = defaultState();
   st.daily = st.daily || freshDaily(today());
+  st.stats = Object.assign(D.stats, st.stats);
+  if (!Array.isArray(st.sys)) st.sys = [];
+  st.titleLog = st.titleLog || {};
   st.daily.timer = st.daily.timer || { acc: 0, start: null };
   st.daily.progress = Object.assign({ pushups: 0, situps: 0, squats: 0, run: 0 }, st.daily.progress);
   st.block = Object.assign(D.block, st.block);
@@ -73,6 +78,9 @@ function normalize(st) {
   return st;
 }
 
+// Gold paid for what used to be one study credit (stone 1500/400, capsule 300/80).
+const CREDIT_GOLD = 3.75;
+
 // Version upgrades. Each step only adds data; nothing the player earned is removed.
 function migrate(st) {
   const from = st.v || 1;
@@ -81,13 +89,36 @@ function migrate(st) {
     // progress already earned (level, achievements, bosses), so nothing to convert.
     st.migratedAt = st.migratedAt || today();
   }
+  if (from < 3) {
+    // v3: study credits become gold at the rate both shops shared; the balance is
+    // recorded so the exchange can be checked. The season pass data stays as it was.
+    const a = st.aka, had = a ? a.credits || 0 : 0, gold = Math.round(had * CREDIT_GOLD);
+    if (a) {
+      st.gold = (st.gold || 0) + gold;
+      a.credits = 0;
+      if (a.month) a.month.earned = Math.round((a.month.earned || 0) * CREDIT_GOLD);
+    }
+    // Weekly bosses beaten before kills were counted: every one is in the log.
+    const kills = st.bossKills || 0;
+    st.bossKills = Math.max(kills, Object.values(st.log || {}).filter((L) => L && L.boss).length);
+    st.upgrade = { date: today(), from, credits: had, gold, bosses: st.bossKills - kills, seen: !st.awakened };
+  }
   st.v = Math.max(from, STATE_VERSION);
   return st;
+}
+
+// Any stored or imported save goes through here. Saves without a version are v1.
+function hydrate(data) {
+  const st = Object.assign(defaultState(), data);
+  st.v = data.v || 1;
+  return migrate(normalize(st));
 }
 
 // Set when stored data exists but could not be read: saving is blocked so the
 // original bytes are never overwritten by a blank player.
 let loadFailed = false;
+let backupMissing = false; // the copy before an upgrade could not be stored
+let saveFailed = false; // told once per session that the device is out of space
 let S = load();
 let tab = 'status';
 let calMonth = null; // first day of the month shown in the calendar
@@ -107,13 +138,16 @@ function load() {
   }
   // One-time copy of the save as it was before this update, kept in storage.
   try {
-    if ((parsed.v || 1) < STATE_VERSION && !localStorage.getItem(`${KEY}-backup-v${parsed.v || 1}`)) localStorage.setItem(`${KEY}-backup-v${parsed.v || 1}`, raw);
-  } catch (e) { /* quota: keep going, the live save is untouched */ }
+    const bk = `${KEY}-backup-v${parsed.v || 1}`;
+    if ((parsed.v || 1) < STATE_VERSION) {
+      if (!localStorage.getItem(bk)) localStorage.setItem(bk, raw);
+      backupMissing = !localStorage.getItem(bk);
+    }
+  } catch (e) { backupMissing = true; /* quota: the player is told to save a copy */ }
   const st = Object.assign(defaultState(), parsed);
+  st.v = parsed.v || 1;
   try { normalize(st); } catch (e) { /* keep what we have */ }
   try {
-      // Weekly bosses beaten before kills were counted
-      if (st.bossKills == null) st.bossKills = Object.values(st.log || {}).filter((L) => L.boss).length;
       if (!st.log) {
         // Build the calendar from what older versions already stored.
         st.log = {};
@@ -127,6 +161,15 @@ function load() {
   return st;
 }
 
+// Tells the player, once, what the last upgrade changed in their save.
+function announceUpgrade() {
+  const u = S.upgrade;
+  if (!u || u.seen || !S.awakened) return;
+  u.seen = true;
+  notify('Notificación', `[ASCENSION 2.0]\n\nEl Sistema se reorganizó en seis secciones. Tu progreso está intacto.\n\n• Nuevo atributo: <b>WIL</b>. Sube 1 cada 7 misiones diarias.${u.credits ? `\n• Créditos de estudio: ${u.credits.toLocaleString('es')} → <b>${u.gold.toLocaleString('es')} de oro</b>` : ''}${u.bosses ? `\n• Jefes semanales recuperados del historial: ${u.bosses}` : ''}\n• El Pase de Temporada terminó. Conservás todo lo que ganaste.${backupMissing ? '\n\n<b>No hubo espacio para la copia automática de tu partida anterior.</b> Guardá una en System → Copia de Seguridad.' : ''}`);
+  save();
+}
+
 // Each check runs on its own: a bug in one system never stops the save itself.
 const SAVE_CHECKS = () => [checkRealStats, checkAchievements, gmReadyNotice, checkConstellation,
   typeof checkTree === 'function' ? checkTree : null, typeof checkNewTitles === 'function' ? checkNewTitles : null,
@@ -138,7 +181,11 @@ function save() {
 }
 function writeState() {
   if (loadFailed) return;
-  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
+  try { localStorage.setItem(KEY, JSON.stringify(S)); saveFailed = false; } catch (e) {
+    if (saveFailed) return;
+    saveFailed = true;
+    notify('ADVERTENCIA', 'No se pudo guardar tu progreso: el almacenamiento del dispositivo está lleno o bloqueado.\n\nGuardá una copia ahora en System → Copia de Seguridad y liberá espacio.', { danger: true });
+  }
 }
 
 /* ================= DERIVED ================= */
@@ -189,6 +236,8 @@ const letterOfDay = () => {
   const list = S.theme !== 'varka' ? SYSTEM_QUOTES : gmOn() ? GM_LETTERS.concat(GM_LETTERS_EXTRA) : VARKA_LETTERS.concat(VARKA_LETTERS_EXTRA);
   return list[cycleIndex(list.length, dayNumber(), S.theme === 'varka' ? (gmOn() ? 7 : 3) : 1)];
 };
+// Until the class is revealed the System only shows that it doesn't know it.
+const jobName = () => (S.job === 'Ninguno' ? 'UNKNOWN' : S.job);
 const skillUnlocked = (s) => (s.job ? S.job !== 'Ninguno' : S.level >= s.lv);
 const maxSlots = () => 3 + (S.level >= 25 ? 1 : 0) + (S.job !== 'Ninguno' ? 1 : 0) + ((S.cons || 0) >= 2 ? 1 : 0) + (S.tree && fxOn('slots') ? 1 : 0);
 const hasSkill = (name) => SKILLS.some((s) => s.name === name && skillUnlocked(s) && (s.job || (S.equipped || []).includes(name)));

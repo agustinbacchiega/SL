@@ -1,5 +1,6 @@
 // End-to-end checks of the main flows, run in headless Chromium against a local server.
 // Usage: serve the repo on :8765 (python3 -m http.server 8765) and run `node tests/e2e.js`.
+// Sections are independent and run 4 at a time; `node tests/e2e.js 6 15` runs only those.
 const { chromium, devices } = require('playwright');
 
 const URL = process.env.APP_URL || 'http://localhost:8765/';
@@ -35,9 +36,30 @@ const yesterday = () => { const y = new Date(); y.setDate(y.getDate() - 1); retu
 
 (async () => {
   const browser = await chromium.launch();
+  const TABS = ['status', 'quests', 'skills', 'inventory', 'titles', 'system'];
+  const sections = {};
+  const { legacySave, v2Save } = require('./fixture-v1.js');
+  // Opens the app with a pre-update (v1) save already in storage.
+  async function veteran(theme = 'sl', raw = JSON.stringify(legacySave(theme)), at = null) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    page.errors = [];
+    page.on('pageerror', (e) => page.errors.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && !/fetching the script|service ?worker/i.test(m.text()) && page.errors.push(m.text()));
+    page.on('dialog', (d) => d.accept());
+    if (at) await page.clock.setFixedTime(new Date(at)); // saves with real dates are opened on their own day
+    page.okAll = async () => { const msgs = []; while (await page.$('#ok')) { msgs.push((await page.textContent('#overlay .win')).replace(/\s+/g, ' ')); await page.click('#ok'); } return msgs; };
+    await page.goto(URL);
+    await page.evaluate((s) => { localStorage.clear(); localStorage.setItem('sl-system-v1', s); }, raw);
+    await page.reload();
+    await page.okAll();
+    return page;
+  }
+  const orig = legacySave();
+
 
   // 1. Evaluation, daily quest, decimal comma, journal
-  {
+  sections[1] = async () => {
     const p = await newPlayer(browser);
     const st = await p.evaluate(() => ({ t: S.targets, w: S.profile.answers.weight }));
     check('evaluación adapta objetivos a lesión de rodilla', st.t.pushups === 30 && st.t.squats === 25 && st.t.run === 1, JSON.stringify(st.t));
@@ -50,15 +72,15 @@ const yesterday = () => { const y = new Date(); y.setDate(y.getDate() - 1); retu
     const msgs = await p.okAll();
     check('reclamar diaria da recompensas', msgs.some((m) => m.includes('Has completado la misión diaria')), msgs.join(' | '));
     check('racha sube a 1', (await p.evaluate(() => S.streak)) === 1);
-    await p.click('[data-tab=status]');
+    await p.click('[data-tab=status]'); await p.click('[data-fold=calendar] > summary');
     await p.click('#journal'); await p.keyboard.type('Entrené fuerte y me sentí bien hoy.'); await p.click('.cal');
     check('diario guarda y da XP', (await p.okAll()).some((m) => m.includes('Entrada del diario')));
     check('sin errores (flujo básico)', p.errors.length === 0, p.errors.join(' | '));
     await p.context().close();
-  }
+  };
 
   // 2. Penalty, auto-claim, pause
-  {
+  sections[2] = async () => {
     const p = await newPlayer(browser);
     await p.evaluate((y) => { S.daily.date = y; rollover(); render(); }, await p.evaluate((d) => today(new Date(d)), yesterday().toISOString()));
     check('diaria incompleta activa el castigo', await p.evaluate(() => !!S.penalty));
@@ -66,7 +88,7 @@ const yesterday = () => { const y = new Date(); y.setDate(y.getDate() - 1); retu
     await p.evaluate(() => { S.penalty = null; const y = new Date(); y.setDate(y.getDate() - 1); S.daily.date = today(y); for (const k in S.targets) S.daily.progress[k] = S.targets[k]; rollover(); render(); });
     const auto = await p.okAll();
     check('diaria completa sin reclamar se reclama sola', auto.some((m) => m.includes('reclamó por vos')) && !(await p.evaluate(() => !!S.penalty)), auto.join(' | '));
-    await p.click('[data-tab=more]'); await p.click('[data-fold=pause] > summary'); await p.selectOption('#pauseDays', '2'); await p.click('#pauseStart'); await p.okAll();
+    await p.click('[data-tab=system]'); await p.click('[data-fold=pause] > summary'); await p.selectOption('#pauseDays', '2'); await p.click('#pauseStart'); await p.okAll();
     await p.evaluate(() => { S.streak = 4; const y = new Date(); y.setDate(y.getDate() - 1); S.daily.date = today(y); S.pause.from = today(y); rollover(); render(); });
     await p.okAll();
     const ps = await p.evaluate(() => ({ pen: !!S.penalty, streak: S.streak }));
@@ -83,13 +105,13 @@ const yesterday = () => { const y = new Date(); y.setDate(y.getDate() - 1); retu
     check('jefe semanal con más vida y sin tope diario', boss.max >= 950 && boss.hp === boss.before - 400, JSON.stringify(boss));
     const ap = await p.evaluate(() => { const before = S.ap; S.xp = 0; gainXP(xpNeeded()); return S.ap - before; });
     await p.okAll();
-    check('3 puntos de habilidad por nivel', ap === 3, ap);
+    check('3 puntos de atributo por nivel', ap === 3, ap);
     check('sin errores (castigo/pausa)', p.errors.length === 0, p.errors.join(' | '));
     await p.context().close();
-  }
+  };
 
   // 3. Routines (guided), dungeons, tests, season, achievements
-  {
+  sections[3] = async () => {
     const p = await newPlayer(browser, ['muscle', '2', '1', '1', 'shoulder', '15', 'night']);
     await p.evaluate(() => startGuide('igris'));
     const steps = await p.evaluate(() => guide.steps.length);
@@ -99,52 +121,55 @@ const yesterday = () => { const y = new Date(); y.setDate(y.getDate() - 1); retu
     check('rutina adaptada a lesión de hombro', await p.evaluate(() => buildRoutine('igris').ex.some((e) => e.adapted)));
     const variants = await p.evaluate(() => { const c = {}; for (let i = 0; i < 400; i++) { const v = makeDungeon(2).variant; c[v] = (c[v] || 0) + 1; } return c; });
     check('mazmorras raras aparecen', variants.red > 0 && variants.double > 0 && variants.normal > variants.red, JSON.stringify(variants));
-    await p.click('[data-tab=routines]');
+    await p.click('[data-tab=quests]'); await p.click('[data-qtab=weekly]');
     await p.click('[data-fold=tests] > summary');
     await p.fill('#t_push', '55'); await p.click('[data-test=push]');
     const t = await p.okAll();
     check('prueba de fuerza desbloquea título por marca', t.some((m) => m.includes('Puño de Hierro')), t.join(' | '));
-    check('temporada suma puntos', (await p.evaluate(() => S.season.pts)) > 0);
     check('sin errores (rutinas/mazmorras/pruebas)', p.errors.length === 0, p.errors.join(' | '));
     await p.context().close();
-  }
+  };
 
   // 4. Varka theme: unlock, commissions, wishes, gear, Grand Master requirements
-  {
+  sections[4] = async () => {
     const p = await newPlayer(browser);
-    await p.click('[data-tab=more]');
+    await p.click('[data-tab=system]');
     for (let i = 0; i < 7; i++) await p.click('[data-secret]');
     await p.okAll(); await p.selectOption('#theme', 'varka'); await p.okAll();
     const tabs = await p.$$eval('#tabs button', (bs) => bs.filter((b) => !b.hidden).map((b) => b.textContent));
-    check('5 pestañas y textos del tema Favonius', tabs.length === 5 && tabs.includes('Encargos') && tabs.includes('Orden'), tabs.join(','));
+    check('las mismas 6 secciones en el tema Favonius', tabs.join(',') === 'Status,Quests,Skills,Inventory,Titles,System' && /de la Orden/.test(await p.textContent('#app')), tabs.join(','));
     await p.click('[data-tab=inventory]');
-    const seg = await p.$$eval('.seg button', (bs) => bs.map((b) => b.textContent));
+    const seg = await p.$$eval('#app .seg button', (bs) => bs.map((b) => b.textContent));
     check('Inventario agrupa Equipo y Mercado en el tema Favonius', seg.join(',') === 'Inventario,Equipo,Mercado', seg.join(','));
     await p.click('[data-tab=quests]');
     for (const id of await p.$$eval('[data-comm]', (bs) => bs.map((b) => b.dataset.comm))) { await p.click(`[data-comm="${id}"]`); await p.okAll(); }
     check('4 encargos diarios completos', (await p.evaluate(() => S.comm.done.length)) === 4);
+    await p.click('[data-qtab=weekly]');
     check('petición semanal visible', !!(await p.$('#wreqDone')));
     await p.click('#wreqDone');
     const wr = await p.okAll();
     check('petición semanal completa suma amistad', wr.some((m) => m.includes('Amistad con')), wr.join(' | '));
     await p.click('[data-tab=inventory]'); await p.click('[data-inv=gear]'); await p.click('[data-wish="10"]'); await p.okAll();
     check('deseo ×10 entrega 10 piezas', (await p.evaluate(() => Object.values(S.gear.inv).reduce((a, n) => a + n, 0))) >= 1);
-    await p.click('[data-tab=routines]');
+    await p.click('[data-tab=quests]'); await p.click('[data-qtab=awakening]');
     check('requisitos del Gran Maestro visibles', !!(await p.$('#gmTrial')));
     // Folded windows remember their state across renders
-    await p.click('[data-fold=other] > summary');
-    await p.click('[data-tab=status]'); await p.click('[data-tab=routines]');
-    check('ventana plegada recuerda si quedó abierta', await p.$eval('[data-fold=other]', (d) => d.open));
+    await p.click('[data-qtab=daily]'); await p.click('[data-fold=rec] > summary');
+    await p.click('[data-tab=status]'); await p.click('[data-tab=quests]');
+    check('ventana plegada recuerda si quedó abierta', await p.$eval('[data-fold=rec]', (d) => d.open));
     // Akademiya (study pillar)
-    await p.click('[data-rtab=study]');
+    await p.click('[data-fold=study] > summary');
     await p.click('[data-darshan=kshahrewar]'); await p.okAll();
     await p.click('#studyFree');
-    await p.evaluate(() => { studySession.start -= 31 * 60e3; });
+    check('paleta de Sumeru solo durante la sesión', await p.evaluate(() => document.body.classList.contains('sumeru')));
+    const goldStudy = await p.evaluate(() => { studySession.start -= 31 * 60e3; return S.gold; });
     await p.click('#studyStop');
     const st = await p.okAll();
     check('sesión de estudio registra minutos y cumple la meta', st.some((m) => m.includes('31 min')) && st.some((m) => m.includes('Meta de estudio')), st.join(' | '));
-    await p.click('#semDone'); await p.okAll();
+    check('estudiar da oro (31 min → 116)', (await p.evaluate(() => S.gold)) - goldStudy === 116);
+    await p.click('[data-qtab=weekly]'); await p.click('#semDone'); await p.okAll();
     check('seminario semanal se completa', await p.evaluate(() => S.aka.sem.done));
+    await p.click('[data-qtab=special]'); await p.click('[data-fold=thesis] > summary');
     await p.fill('#thTopic', 'Diseño de una biblioteca solar');
     await p.click('#thPropose'); await p.okAll();
     for (let i = 0; i < 4; i++) { await p.click(`[data-thstep="${i}"]`); await p.okAll(); }
@@ -153,20 +178,22 @@ const yesterday = () => { const y = new Date(); y.setDate(y.getDate() - 1); retu
     const th = await p.okAll();
     check('defensa de tesis da título', th.some((m) => m.includes('Autor de Tesis')), th.join(' | '));
     check('calendario registra el estudio', await p.evaluate(() => (S.log[today()] || {}).study === 31));
+    await p.click('[data-tab=system]');
+    const g0 = await p.evaluate(() => S.gold);
     await p.click('#nahidaRead'); await p.okAll();
-    check('carta semanal de Nahida da créditos una vez', await p.evaluate(() => S.aka.nahida === weekStart()));
-    const cr = await p.evaluate(() => S.aka.credits);
-    await p.click('[data-fold=dori] > summary');
-    await p.click('[data-cbuy=capsule]'); await p.okAll();
-    check('tienda de Dori cobra créditos', (await p.evaluate(() => S.aka.credits)) === cr - 80 && (await p.evaluate(() => S.inventory.capsule)) === 1);
+    check('carta semanal de Nahida da oro una vez', await p.evaluate((g) => S.aka.nahida === weekStart() && S.gold === g + 75 && !document.querySelector('#nahidaRead'), g0));
+    check('sin créditos: el estudio paga en oro', await p.evaluate(() => S.aka.credits === 0));
+    const buy = await p.evaluate(() => { S.gold = 5000; invTab = 'shop'; tab = 'inventory'; render(); return !!document.querySelector('[data-buy=capsule]') && !!document.querySelector('[data-buy=tonic]'); });
+    await p.click('[data-buy=capsule]'); await p.okAll();
+    check('la tienda vende lo que antes pedía créditos', buy && (await p.evaluate(() => S.inventory.capsule)) === 1);
     check('archivo guarda la tesis defendida', await p.evaluate(() => S.aka.archive.length === 1 && S.aka.archive[0].summary.length > 80));
     check('el estudio cuenta para el Gran Maestro', await p.evaluate(() => gmReqs().some((r) => r[0].includes('estudio'))));
     check('sin errores (tema Favonius)', p.errors.length === 0, p.errors.join(' | '));
     await p.context().close();
-  }
+  };
 
   // 5. Swipe between tabs on a phone, without triggering buttons underneath
-  {
+  sections[5] = async () => {
     const p = await newPlayer(browser, undefined, { ...devices['iPhone 13'] });
     await p.click('[data-tab=status]');
     const res = await p.evaluate(() => new Promise((done) => {
@@ -182,54 +209,35 @@ const yesterday = () => { const y = new Date(); y.setDate(y.getDate() - 1); retu
     check('deslizar no activa el botón de abajo', res.overlay === true);
     check('sin errores (deslizar)', p.errors.length === 0, p.errors.join(' | '));
     await p.context().close();
-  }
-
-  /* ================= ASCENSION v2 ================= */
-
-  const { legacySave } = require('./fixture-v1.js');
-  // Opens the app with a pre-update (v1) save already in storage.
-  async function veteran(theme = 'sl') {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    const page = await ctx.newPage();
-    page.errors = [];
-    page.on('pageerror', (e) => page.errors.push(e.message));
-    page.on('console', (m) => m.type() === 'error' && !/fetching the script|service ?worker/i.test(m.text()) && page.errors.push(m.text()));
-    page.on('dialog', (d) => d.accept());
-    page.okAll = async () => { const msgs = []; while (await page.$('#ok')) { msgs.push((await page.textContent('#overlay .win')).replace(/\s+/g, ' ')); await page.click('#ok'); } return msgs; };
-    await page.goto(URL);
-    await page.evaluate((s) => { localStorage.clear(); localStorage.setItem('sl-system-v1', JSON.stringify(s)); }, legacySave(theme));
-    await page.reload();
-    await page.okAll();
-    return page;
-  }
-  const orig = legacySave();
+  };
 
   // 6. Migration keeps every value of an old save and both themes render
-  {
+  sections[6] = async () => {
     const p = await veteran();
     const st = await p.evaluate(() => JSON.parse(JSON.stringify(S)));
-    check('migración a v2', st.v === 2 && !!st.tree && !!st.dom && !!st.ai, st.v);
+    check('migración a v3', st.v === 3 && !!st.tree && !!st.dom && !!st.ai, st.v);
     check('copia de seguridad previa a la migración', await p.evaluate(() => !!localStorage.getItem('sl-system-v1-backup-v1') && JSON.parse(localStorage.getItem('sl-system-v1-backup-v1')).v === 1));
     const same = ['level', 'xp', 'totalDaily', 'bestStreak', 'dungeons', 'bossKills', 'title', 'name'].every((k) => st[k] === orig[k]);
     check('nivel, XP, racha, título y contadores intactos', same, JSON.stringify(['level', 'xp', 'totalDaily', 'bestStreak', 'dungeons', 'bossKills', 'title'].map((k) => [k, st[k], orig[k]])));
-    check('inventario intacto (31 llaves)', st.inventory.key === 31 && st.inventory.box === 3 && st.inventory.stone === 1, JSON.stringify(st.inventory));
-    check('títulos, habilidades equipadas y equipo intactos', JSON.stringify(st.titles) === JSON.stringify(orig.titles) && JSON.stringify(st.equipped) === JSON.stringify(orig.equipped) && st.gear.inv.w_favonius === 1 && st.gear.primos === 2400);
+    check('inventario intacto (31 llaves)', st.inventory.key === 31 && st.inventory.box === 3 && st.inventory.stone === (st.monarch && st.monarch.defeated ? 2 : 1), JSON.stringify(st.inventory));
+    check('títulos, habilidades equipadas y equipo intactos', JSON.stringify(st.titles.filter((t) => t !== 'kingslayer')) === JSON.stringify(orig.titles) && JSON.stringify(st.equipped) === JSON.stringify(orig.equipped) && st.gear.inv.w_favonius === 1 && st.gear.primos === 2400);
     check('pase de temporada en curso intacto', st.season.lvl === 30 && st.season.pts === 3700, JSON.stringify(st.season));
     check('historial y diario intactos', Object.keys(st.log).length >= Object.keys(orig.log).length && Object.keys(st.journal).length === Object.keys(orig.journal).length);
+    check('WIL arranca en 10 y cuenta las diarias ya hechas', st.stats.wil === 10 + Math.floor(orig.totalDaily / 7), st.stats.wil);
     check('ningún atributo bajó', Object.keys(orig.stats).every((k) => st.stats[k] >= orig.stats[k]), JSON.stringify(st.stats));
     for (const theme of ['sl', 'varka']) {
       await p.evaluate((t) => { S.theme = t; render(); }, theme);
-      for (const t of ['status', 'quests', 'routines', 'inventory', 'more']) { await p.click(`[data-tab=${t}]`); await p.okAll(); }
-      await p.click('[data-tab=routines]'); if (await p.$('[data-rtab=study]')) { await p.click('[data-rtab=study]'); await p.click('[data-rtab=train]'); }
+      for (const t of TABS) { await p.click(`[data-tab=${t}]`); await p.okAll(); }
+      await p.click('[data-tab=quests]'); for (const q of ['weekly', 'side', 'special', 'awakening', 'daily']) await p.click(`[data-qtab=${q}]`);
     }
     check('ambos temas cargan todas las pestañas sin errores', p.errors.length === 0, p.errors.join(' | '));
-    const imp = await p.evaluate((s) => { const x = migrate(normalize(Object.assign(defaultState(), s))); return x.v === 2 && x.inventory.key === 31 && !!x.tree.nodes; }, legacySave());
+    const imp = await p.evaluate((s) => { const x = migrate(normalize(Object.assign(defaultState(), s))); return x.v === 3 && x.inventory.key === 31 && !!x.tree.nodes; }, legacySave());
     check('importar un archivo viejo pasa por la migración', imp);
     await p.context().close();
-  }
+  };
 
   // 7. Skill trees: awakening, talent points, branches, mastery and actives
-  {
+  sections[7] = async () => {
     const p = await veteran();
     await p.evaluate(() => { save(); });
     await p.okAll();
@@ -238,9 +246,7 @@ const yesterday = () => { const y = new Date(); y.setDate(y.getDate() - 1); retu
     check('condición de despertar se cumple con datos reales', t0.aw);
     const locked = await p.evaluate(() => nodeState(NODE.int3a));
     check('habilidad sin atributo suficiente queda bloqueada', locked === 'locked', locked);
-    await p.click('[data-tab=status]');
-    await p.evaluate(() => { S.folds = S.folds || {}; });
-    if (!(await p.$eval('[data-fold=tree]', (d) => d.open))) await p.click('[data-fold=tree] > summary');
+    await p.click('[data-tab=skills]');
     await p.click('[data-tnode=str1]'); await p.click('[data-tunlock=str1]'); await p.okAll();
     const t1 = await p.evaluate(() => ({ on: hasNode('str1'), free: tpFree() }));
     check('desbloquear gasta puntos de talento', t1.on && t1.free === t0.free - 1, JSON.stringify(t1));
@@ -266,10 +272,10 @@ const yesterday = () => { const y = new Date(); y.setDate(y.getDate() - 1); retu
     check('prueba de despertar de un día', trial.tr && trial.won && trial.aw, JSON.stringify(trial));
     check('sin errores (árbol)', p.errors.length === 0, p.errors.join(' | '));
     await p.context().close();
-  }
+  };
 
   // 8. Personal analysis and adaptive quest engine
-  {
+  sections[8] = async () => {
     const p = await veteran();
     const ins = await p.evaluate(() => insights().map((x) => x.id));
     check('análisis detecta el ejercicio que falla', ins.includes('hardex'), ins.join(','));
@@ -295,10 +301,10 @@ const yesterday = () => { const y = new Date(); y.setDate(y.getDate() - 1); retu
     await fresh.context().close();
     check('sin errores (análisis)', p.errors.length === 0, p.errors.join(' | '));
     await p.context().close();
-  }
+  };
 
   // 9. Domain economy and variety
-  {
+  sections[9] = async () => {
     const p = await veteran();
     const n = await p.evaluate(() => Object.keys(DOMAIN_TYPES).length);
     check('12 tipos de mazmorra (11 nuevos)', n === 12, n);
@@ -325,50 +331,48 @@ const yesterday = () => { const y = new Date(); y.setDate(y.getDate() - 1); retu
     check('mazmorra secreta se revela con su título', !sec.a && sec.b, JSON.stringify(sec));
     check('sin errores (mazmorras)', p.errors.length === 0, p.errors.join(' | '));
     await p.context().close();
-  }
+  };
 
-  // 10. Season pass 50 levels, compatible with the season in progress
-  {
+  // 10. Season pass retired: nothing earned is lost, its bonuses became XP
+  sections[10] = async () => {
     const p = await veteran();
-    const lbl30 = await p.evaluate(() => seasonReward(30).label);
-    check('recompensas 1–30 sin cambios', /Campeón de Temporada/.test(lbl30) && /Llave/.test(await p.evaluate(() => seasonReward(5).label)), lbl30);
-    const s = await p.evaluate(() => { seasonGain('daily'); seasonGain('daily'); return { lvl: S.season.lvl, pts: S.season.pts }; });
-    const sm = await p.okAll();
-    check('el pase sigue desde el nivel 30', s.lvl === 31 && sm.some((m) => /Nivel 31/.test(m)), JSON.stringify(s));
-    const kinds = await p.evaluate(() => { const set = new Set(); for (let lv = 31; lv <= 50; lv++) set.add(seasonReward(lv).label.split(' ')[0]); return [...set]; });
-    check('recompensas variadas (no solo oro/XP)', kinds.length >= 7, kinds.join(' '));
-    const end = await p.evaluate(() => { S.season.pts = 99999; seasonGain('daily'); return { lvl: S.season.lvl, legend: S.titles.includes('seasonlegend'), vet: S.titles.includes('seasonvet'), aura: S.cosm.owned.includes('aura_gold'), tp: S.tree.bonus }; });
+    const s = await p.evaluate(() => { const b = JSON.stringify(S.season); hitBoss('daily'); return { same: JSON.stringify(S.season) === b, lvl: S.season.lvl, wins: S.seasonWins }; });
+    check('el pase no avanza y sus datos quedan guardados', s.same && s.lvl === 30 && s.wins === 1, JSON.stringify(s));
+    const x = await p.evaluate(() => { S.title = null; const a = gainXP(1000); S.titles.push('seasonvet'); S.title = 'seasonvet'; return { a, b: gainXP(1000) }; });
     await p.okAll();
-    check('hitos 40 y 50: títulos, cosméticos y talento', end.lvl === 50 && end.legend && end.vet && end.aura && end.tp >= 3, JSON.stringify(end));
+    check('títulos de temporada dan XP en su lugar', x.b - x.a === 50, JSON.stringify(x));
+    await p.click('[data-tab=titles]');
+    const tt = await p.textContent('#app');
+    check('no se listan títulos imposibles; los ganados sí', /Veterano de Temporada/.test(tt) && !/Leyenda de Temporada/.test(tt));
+    await p.click('[data-tab=inventory]');
+    check('el inventario no muestra el pase', !/Pase de Temporada/i.test(await p.textContent('#app')));
     check('sin errores (temporada)', p.errors.length === 0, p.errors.join(' | '));
     await p.context().close();
-  }
+  };
 
   // 11. Solo Leveling now has the Favonius-only systems, with its own theme
-  {
+  sections[11] = async () => {
     const p = await veteran('sl');
-    await p.click('[data-tab=quests]'); await p.okAll();
-    const q = await p.textContent('#app');
-    check('SL: mensaje diario, misiones menores y petición semanal', /Mensaje del Sistema/i.test(q) && /Misiones Menores/i.test(q) && /Petición Semanal/i.test(q));
+    const open = async (t, q) => { await p.click(`[data-tab=${t}]`); await p.okAll(); if (q) await p.click(`[data-qtab=${q}]`); return p.textContent('#app'); };
+    check('SL: mensaje diario, misiones menores y petición semanal', /Mensaje del Sistema/i.test(await open('system')) && /Misiones Menores/i.test(await open('quests', 'daily')) && /Petición Semanal/i.test(await open('quests', 'weekly')));
     check('SL: petición de un personaje de Solo Leveling', await p.evaluate(() => WEEKLY_REQUESTS_SL.some((r) => r[0] === wreqList()[S.wreq.idx][0])));
-    await p.okAll(); await p.click('[data-tab=routines]'); await p.okAll();
-    check('SL: estudio y Protocolo de Rango S en Rutinas', !!(await p.$('[data-rtab=study]')) && /Protocolo de Rango S/i.test(await p.textContent('#app')));
-    await p.click('[data-rtab=study]');
+    check('SL: Protocolo de Rango S en Awakening', /Protocolo de Rango S/i.test(await open('quests', 'awakening')));
+    await open('quests', 'daily'); await p.click('[data-fold=study] > summary');
     await p.click('[data-darshan=rtawahist]'); await p.okAll();
     check('SL: especialidad con mentor propio', /Choi Jong-In/.test(await p.textContent('#app')));
     const quotes = await p.evaluate(() => { const seen = new Set(); for (let i = 0; i < SYSTEM_QUOTES.length; i++) seen.add(cycleIndex(SYSTEM_QUOTES.length, SYSTEM_QUOTES.length * 14 + i, 1)); const L = SYSTEM_QUOTES.length; let joins = 0; for (let r = 1; r < 40; r++) if (cycleIndex(L, r * L - 1, 1) === cycleIndex(L, r * L, 1)) joins++; return { n: L, uniq: seen.size, joins, vk: VARKA_LETTERS.length + VARKA_LETTERS_EXTRA.length }; });
     check('frases diarias sin repetir hasta agotar el ciclo', quotes.n >= 60 && quotes.uniq === quotes.n && quotes.joins === 0 && quotes.vk >= 50, JSON.stringify(quotes));
-    const tit = await p.evaluate(() => { const n = Object.values(TITLES).filter((t) => /^Toda la XP|^XP de|^Oro/.test(t.bonus)).length; return n; });
+    const tit = await p.evaluate(() => { const n = Object.entries(TITLES).filter(([id]) => !RETIRED_TITLES.includes(id)).map(([, t]) => t).filter((t) => /^Toda la XP|^XP de|^Oro/.test(t.bonus)).length; return n; });
     check('títulos con efecto solo de XP/oro reducidos a los finales', tit <= 6, tit);
     const comm = await p.evaluate(() => { S.equipped.push('Autoridad del Gobernante'); S.level = 50; const i = todaysCommissions()[0]; commissionDone(i, true); return S.comm.done.includes(i) && S.comm.delegated; });
     await p.okAll();
     check('Autoridad del Gobernante delega un encargo', comm);
     check('sin errores (paridad SL)', p.errors.length === 0, p.errors.join(' | '));
     await p.context().close();
-  }
+  };
 
   // 13. Endgame: beyond canon, cycles, specialization, army, raids, Monarch, heat, levels 100+
-  {
+  sections[13] = async () => {
     const p = await veteran();
     const c = await p.evaluate(() => { S.targets = { ...CANON }; raiseDifficulty(); const a = canonTier('pushups') + canonTier('situps') + canonTier('squats') + canonTier('run'); raiseDifficulty(); const b = Object.keys(CANON).reduce((t, k) => t + canonTier(k), 0); return { a, b }; });
     await p.okAll();
@@ -379,7 +383,7 @@ const yesterday = () => { const y = new Date(); y.setDate(y.getDate() - 1); retu
     check('lesión limita las variantes de esa zona', inj === 1, inj);
     const cy = await p.evaluate(() => ({ f: cycleFocus(), plan: weekPlan().filter(Boolean).length, sets: buildRoutine('igris').sets }));
     check('ciclo mensual de entrenamiento activo', !!cy.f && cy.plan > 0, JSON.stringify(cy));
-    const sp = await p.evaluate(() => { S.level = 72; S.job = 'Nigromante'; render(); const shown = !!document.querySelector('[data-spec]'); startSpecTrial('tank'); S.specTrial.steps.forEach((_, i) => specStep(i)); return { shown, spec: S.spec, hp: fx('hpMax'), vis: nodeVisible(NODE.tnk1), hid: nodeVisible(NODE.mon1) }; });
+    const sp = await p.evaluate(() => { S.level = 72; S.job = 'Nigromante'; tab = 'quests'; questTab = 'awakening'; render(); const shown = !!document.querySelector('[data-spec]'); startSpecTrial('tank'); S.specTrial.steps.forEach((_, i) => specStep(i)); return { shown, spec: S.spec, hp: fx('hpMax'), vis: nodeVisible(NODE.tnk1), hid: nodeVisible(NODE.mon1) }; });
     await p.okAll();
     check('segundo cambio de clase con prueba y árbol propio', sp.shown && sp.spec === 'tank' && sp.hp >= 150 && sp.vis && !sp.hid, JSON.stringify(sp));
     const ar = await p.evaluate(() => { S.shadows = Array(20).fill('Igris').concat(Array(4).fill('Beru'), ['Tank']); const before = fx('boss:all'); assignPost('vanguard', 'Igris'); return { ranks: armyList().map((s) => [s.name, s.rank]), before, after: fx('boss:all') }; });
@@ -410,13 +414,13 @@ const yesterday = () => { const y = new Date(); y.setDate(y.getDate() - 1); retu
     const tr = await p.evaluate(() => { S.stats.str = 80; ['str2', 'str3a', 'strA', 'str4', 'strU'].forEach((id) => { S.tree.nodes[id] = today(); }); S.tree.mx.strU = 80; S.tree.mx.str4 = 80; save(); return { aw: awakened(NODE.strT), st: nodeState(NODE.strT) }; });
     await p.okAll();
     check('Trascendencia se despierta con maestría IV', tr.aw && ['ready', 'awake'].includes(tr.st), JSON.stringify(tr));
-    for (const t of ['status', 'quests', 'routines', 'inventory', 'more']) { await p.click(`[data-tab=${t}]`); await p.okAll(); }
+    for (const t of TABS) { await p.click(`[data-tab=${t}]`); await p.okAll(); }
     check('sin errores (endgame)', p.errors.length === 0, p.errors.join(' | '));
     await p.context().close();
-  }
+  };
 
   // 14. Life & data: sleep/steps, Shortcuts link, snapshots, charts, chronicle, story
-  {
+  sections[14] = async () => {
     const p = await veteran();
     const l = await p.evaluate(() => { S.side.push({ id: 99, name: 'Dormir 8 horas', xp: 30, stat: 'vit', done: null }); S.fatigue = 50; S.fatigueAt = Date.now(); logLife({ sleep: 8, steps: 9500, protein: true }); return { sleep: S.log[today()].sleep, done: S.side.find((q) => q.id === 99).done === today(), fat: Math.round(S.fatigue) }; });
     await p.okAll();
@@ -437,10 +441,100 @@ const yesterday = () => { const y = new Date(); y.setDate(y.getDate() - 1); retu
     check('recordatorio de copia cuando nunca se respaldó', bk);
     check('sin errores (vida y datos)', p.errors.length === 0, p.errors.join(' | '));
     await p.context().close();
-  }
+  };
+
+  // 15. Real v2 saves (made with the previous version): every value survives the upgrade
+  for (const [n, theme] of [[15, 'sl'], [18, 'varka']]) sections[n] = async () => {
+    const raw = v2Save(theme), old = JSON.parse(raw);
+    const p = await veteran(theme, raw, `${old.daily.date}T12:00`);
+    const r = await p.evaluate(() => ({ s: JSON.parse(JSON.stringify(S)), bk: localStorage.getItem('sl-system-v1-backup-v2') }));
+    const st = r.s;
+    check(`v2→v3 (${theme}): copia previa idéntica`, r.bk === raw);
+    // What the upgrade is meant to change; the rest must be equal to the old save.
+    const meant = new Set(['v', 'stats', 'gold', 'aka', 'bossKills', 'realGains', 'sys', 'titleLog', 'upgrade', 'hp', 'mp', 'fatigue', 'fatigueAt', 'snapDay', 'statHist', 'engine', 'ai', 'folds', 'xp', 'log', 'ach', 'tree', 'boss', 'wreq', 'monarch', 'dom']);
+    const diff = Object.keys(old).filter((k) => !meant.has(k) && JSON.stringify(old[k]) !== JSON.stringify(st[k]));
+    check(`v2→v3 (${theme}): el resto de la partida, idéntico`, diff.length === 0, diff.map((k) => `${k}: ${JSON.stringify(old[k])} → ${JSON.stringify(st[k])}`).join(' | ').slice(0, 600));
+    check(`v2→v3 (${theme}): nivel y rama de talentos intactos`, st.level === old.level && JSON.stringify(st.tree.nodes) === JSON.stringify(old.tree.nodes) && Object.keys(old.tree.mx).every((k) => st.tree.mx[k] >= old.tree.mx[k]) && st.xp >= old.xp);
+    check(`v2→v3 (${theme}): ningún día del historial cambió`, Object.keys(old.log).every((d) => Object.keys(old.log[d]).every((k) => k === 'xp' || JSON.stringify(old.log[d][k]) === JSON.stringify(st.log[d][k]))));
+    check(`v2→v3 (${theme}): créditos → oro con registro`, st.aka.credits === 0 && st.upgrade.credits === old.aka.credits && st.upgrade.gold === Math.round(old.aka.credits * 3.75) && st.gold >= old.gold + st.upgrade.gold, JSON.stringify(st.upgrade));
+    check(`v2→v3 (${theme}): horas, tesis y seminarios intactos`, st.aka.mins === old.aka.mins && st.aka.theses === old.aka.theses && st.aka.semDone === old.aka.semDone);
+    check(`v2→v3 (${theme}): atributos no bajan`, Object.keys(old.stats).every((k) => st.stats[k] >= old.stats[k]) && st.stats.wil === 10 + Math.floor(old.totalDaily / 7), JSON.stringify([old.stats, st.stats]));
+    await p.reload(); await p.okAll(); await p.reload(); await p.okAll();
+    const again = await p.evaluate(() => ({ gold: S.gold, stats: S.stats, v: S.v, bosses: S.bossKills }));
+    check(`v2→v3 (${theme}): recargar no repite la conversión`, again.gold === st.gold && JSON.stringify(again.stats) === JSON.stringify(st.stats) && again.v === 3 && again.bosses === st.bossKills, JSON.stringify(again));
+    check(`v2→v3 (${theme}): sin errores`, p.errors.length === 0, p.errors.join(' | '));
+    await p.context().close();
+  };
+
+  // 16. Class, WIL, effects that were not connected, system log, title history
+  sections[16] = async () => {
+    const p = await veteran();
+    await p.click('[data-tab=status]');
+    const st = await p.textContent('#app');
+    check('Class: UNKNOWN y Awakening Method: HIDDEN', /Class: UNKNOWN/.test(st) && /Awakening Method: HIDDEN/.test(st) && (await p.evaluate(() => S.job)) === 'Ninguno');
+    check('WIL no se compra con puntos', await p.evaluate(() => { S.ap = 5; render(); return document.querySelectorAll('[data-stat]').length === 5 && !document.querySelector('[data-stat=wil]'); }));
+    const eff = await p.evaluate(() => { S.realGains = { will: 99 }; S.log = { '2026-01-01': { progress: { pushups: 900, situps: 0, squats: 0, run: 0 } } }; S.journal = {}; S.prs = 0; S.daily.progress.pushups = 0; const a = S.stats.str; checkRealStats(); const without = S.stats.str - a; S.tree.nodes.str1 = today(); S.tree.mx.str1 = 0; checkRealStats(); return { without, with: S.stats.str - a }; });
+    await p.okAll();
+    check('Fuerza Funcional: 900 flexiones dan el punto de STR', eff.without === 0 && eff.with === 1, JSON.stringify(eff));
+    const wil = await p.evaluate(() => { const loss = (w) => { S.stats.wil = w; S.title = null; S.hp = maxHP(); S.cons = 0; S.penalty = null; const y = new Date(); y.setDate(y.getDate() - 1); S.daily = freshDaily(today(y)); const h = S.hp; rollover(); return h - S.hp; }; const a = loss(10), b = loss(30), c = loss(500); S.penalty = null; return [b / a, c / a]; });
+    await p.okAll();
+    check('WIL baja el HP perdido: 20 puntos → −20%, tope −30%', Math.abs(wil[0] - 0.8) < 0.01 && Math.abs(wil[1] - 0.7) < 0.01, JSON.stringify(wil));
+    const bosses = await p.evaluate(() => hydrate({ v: 2, level: 5, bossKills: 0, log: { '2026-01-04': { boss: 'A' }, '2026-01-11': { boss: 'B' }, '2026-01-18': { boss: 'C' } } }).bossKills);
+    check('jefes viejos recuperados del historial', bosses === 3, bosses);
+    await p.evaluate(() => { unlockTitle('legs'); save(); }); await p.okAll();
+    await p.click('[data-tab=system]');
+    check('System guarda los avisos', /Piernas de Acero/.test(await p.textContent('#syslog')));
+    await p.reload(); await p.okAll(); await p.click('[data-tab=system]');
+    check('los avisos siguen después de recargar', /Piernas de Acero/.test(await p.textContent('#syslog')));
+    const inj = await p.evaluate(() => { S.sys = [{ at: 1, title: '<img src=x onerror="window.hacked=1">', msg: '<b>hola</b><img src=x onerror="window.hacked=1"' }]; render(); return document.querySelectorAll('#syslog img').length; });
+    check('el registro no interpreta HTML de un archivo importado', inj === 0, inj);
+    await p.click('[data-tab=titles]'); await p.click('[data-fold=titlelog] > summary');
+    const tl = await p.textContent('[data-fold=titlelog]');
+    check('historial de títulos con fecha; los viejos lo aclaran', /fecha sin registrar/.test(tl) && new RegExp(String(new Date().getFullYear())).test(tl), tl);
+    await p.click('[data-title=legs]');
+    check('equipar un título', (await p.evaluate(() => S.title)) === 'legs');
+    const full = await p.evaluate(() => { const o = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error('quota'); }; save(); save(); Storage.prototype.setItem = o; return S.sys.filter((n) => /No se pudo guardar/.test(n.msg)).length; });
+    await p.okAll();
+    check('avisa una vez si no puede guardar', full === 1, full);
+    check('sin errores (sistema y títulos)', p.errors.length === 0, p.errors.join(' | '));
+    await p.context().close();
+  };
+
+  // 17. Every "Ir" button lands on something that exists, and iPhone layout holds
+  sections[17] = async () => {
+    const p = await newPlayer(browser, undefined, { ...devices['iPhone 13'] });
+    const bad = await p.evaluate(() => {
+      S.level = 72; S.job = 'Nigromante'; S.inventory.key = 20; S.stats.str = 40; S.shadows = Array(10).fill('Igris');
+      enroll('kshahrewar'); S.gm.trial = { date: today(), steps: buildTrial() }; startRaid(); enterDomain('gate');
+      S.event = { type: 'emergency', date: today(), done: false, task: 'x', until: Date.now() + 9e6 }; S.aka.thesis = { month: monthKey(), topic: 'T', steps: [1, 2, 3, 4].map(() => ({ text: 'a', done: false })), defended: false };
+      S.tree.trial = { id: 'str4', date: today(), steps: [{ name: 'a', v: 1, unit: 'task', done: false }] };
+      ensureSeminar(); ensureWeekGoals(); S.wreq = null; ensureWeeklyRequest();
+      const dests = ['quests|seminar|weekly', 'quests|thesis|special', 'quests|goals|weekly', 'quests|sideq|side', 'quests|monarch|special', 'quests|boss|weekly', 'quests|wreq|weekly', 'quests|tests|weekly', 'quests|portal|special', 'quests|rec|daily', 'quests|training|daily', 'quests|study|daily', 'quests|gm|awakening', 'quests|ttrials|awakening', 'status|calendar|', 'system|backup|', 'system|difficulty|', 'skills|tree|int'].concat(engineCandidates().map((x) => x.go), insights().filter((x) => x.act && x.act.go).map((x) => x.act.go));
+      const out = [];
+      for (const g of new Set(dests)) { goTo(g); const id = g.split('|')[1]; const el = document.getElementById(id) || document.querySelector(`#app [data-fold="${id}"]`); if (!el || (el.dataset.fold && !el.open)) out.push(g); }
+      return out;
+    });
+    await p.okAll();
+    check('todos los accesos directos llegan a su ventana', bad.length === 0, bad.join(' '));
+    for (const w of [320, 375, 390, 430]) {
+      await p.setViewportSize({ width: w, height: 780 });
+      const wide = await p.evaluate(() => {
+        const out = [];
+        for (const t of Object.keys(TAB_VIEWS)) for (const q of t === 'quests' ? Object.keys(QUEST_TABS) : ['']) {
+          tab = t; if (q) questTab = q; render(); document.querySelectorAll('#app details').forEach((d) => { d.open = true; });
+          if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`${t} ${q} ${document.documentElement.scrollWidth}`);
+          document.querySelectorAll('#tabs button, .seg button').forEach((b) => { const r = document.createRange(); r.selectNodeContents(b); const x = r.getBoundingClientRect(), y = b.getBoundingClientRect(); if (x.width > y.width + 0.5 || y.right > innerWidth + 0.5 || y.left < -0.5) out.push(`${t} ${q} «${b.textContent}»`); });
+        }
+        return [...new Set(out)];
+      });
+      check(`nada se sale de la pantalla a ${w} px`, wide.length === 0, wide.join(' | '));
+    }
+    check('sin errores (accesos y ancho)', p.errors.length === 0, p.errors.join(' | '));
+    await p.context().close();
+  };
 
   // 12. Unreadable storage is never overwritten
-  {
+  sections[12] = async () => {
     const ctx = await browser.newContext();
     const p = await ctx.newPage();
     await p.goto(URL);
@@ -449,8 +543,15 @@ const yesterday = () => { const y = new Date(); y.setDate(y.getDate() - 1); retu
     await p.evaluate(() => { save(); });
     check('partida ilegible no se sobrescribe', (await p.evaluate(() => localStorage.getItem('sl-system-v1'))) === '{"level": 40, broken');
     await ctx.close();
-  }
+  };
 
+  const only = process.argv.slice(2), todo = Object.keys(sections).filter((k) => !only.length || only.includes(k));
+  await Promise.all([0, 1, 2, 3].map(async () => {
+    while (todo.length) {
+      const k = todo.shift();
+      try { await sections[k](); } catch (e) { check(`sección ${k} terminó`, false, e.stack); }
+    }
+  }));
   await browser.close();
   console.log(failures ? `\n${failures} prueba(s) fallaron` : '\nTodas las pruebas pasaron');
   process.exit(failures ? 1 : 0);

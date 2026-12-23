@@ -53,7 +53,7 @@ const activeSets = () => {
 };
 
 function combatPower() {
-  let cp = S.level * 20 + Object.values(S.stats).reduce((a, v) => a + v, 0) * 10;
+  let cp = S.level * 20 + CORE_STATS.reduce((a, k) => a + S.stats[k], 0) * 10;
   for (const id of Object.values(S.gear.eq)) if (id && owned(id)) cp += { 3: 100, 4: 250, 5: 600 }[GEAR[id].r] * (1 + 0.2 * (owned(id) - 1));
   return Math.round(cp);
 }

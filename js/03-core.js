@@ -7,8 +7,16 @@ let showing = false;
 
 function notify(title, msg, opts = {}) {
   if (pendingProto && msg) { msg += `\n💎 Protogemas +${pendingProto}`; pendingProto = 0; }
+  logNotice(title, msg, opts.danger);
   queue.push({ title, msg, ...opts });
   if (!showing) nextNotice();
+}
+
+// Everything the System says is kept in S.sys (newest first), shown in the System tab.
+const SYS_LOG_MAX = 150;
+const plainText = (s) => String(s || '').replace(/<[^>]*(>|$)/g, '');
+function logNotice(title, msg, danger) {
+  S.sys = [{ at: Date.now(), title: plainText(title), msg: plainText(msg).slice(0, 600), ...(danger ? { danger: true } : {}) }, ...(S.sys || [])].slice(0, SYS_LOG_MAX);
 }
 
 function nextNotice() {
@@ -24,7 +32,7 @@ function nextNotice() {
     ${n.html || ''}
     <button class="btn block" id="ok">${n.ok || 'Aceptar'}</button></div>`;
   o.hidden = false;
-  $('#ok').onclick = () => { n.onOk && n.onOk(); nextNotice(); };
+  $('#ok').onclick = () => { n.onOk && n.onOk(); nextNotice(); if (!showing) writeState(); };
 }
 
 let actx;
@@ -68,6 +76,7 @@ function gainXP(base, source) {
   if (titleIs('legend')) mult += 0.2;
   if (source === 'study' && titleIs('thesis')) mult += 0.1;
   if (source) mult += fx('xp:' + source);
+  mult += fx('xp:all');
   if (source === 'daily' && typeof canonBonus === 'function') mult += canonBonus();
   if (typeof heatMult === 'function') mult += heatMult();
   if (titleIs('eternal')) mult += 0.1;
@@ -90,7 +99,7 @@ function gainXP(base, source) {
   }
   if (ups) {
     S.hp = maxHP(); S.mp = maxMP(); S.fatigue = 0;
-    notify('Notificación', `¡Subiste de nivel!\n\nNivel ${S.level - ups} → <b>${S.level}</b>\nPuntos de habilidad +${ups * apPerLevel()}${talentGained ? `\nPuntos de talento disponibles: ${tpFree()}` : ''}\n\nHP, MP y Fatiga restaurados.`);
+    notify('Notificación', `¡Subiste de nivel!\n\nNivel ${S.level - ups} → <b>${S.level}</b>\nPuntos de atributo +${ups * apPerLevel()}${talentGained ? `\nPuntos de talento disponibles: ${tpFree()}` : ''}\n\nHP, MP y Fatiga restaurados.`);
     talentGained = false;
     SKILLS.forEach((sk) => {
       if (!sk.job && sk.lv > S.level - ups && sk.lv <= S.level && S.equipped && S.equipped.length < maxSlots()) S.equipped.push(sk.name);
@@ -117,6 +126,7 @@ function addItem(id, n = 1) { S.inventory[id] = (S.inventory[id] || 0) + n; }
 function unlockTitle(id) {
   if (S.titles.includes(id)) return;
   S.titles.push(id);
+  S.titleLog = S.titleLog || {}; S.titleLog[id] = today();
   const t = TITLES[id];
   notify('Notificación', `Has obtenido un nuevo título:\n<b>[${t.name}]</b>\n\n${t.desc}\nEfecto: ${t.bonus}`);
 }
@@ -172,7 +182,7 @@ function claimDaily() {
     extra = `\n\n<span class="arise">¡LEVÁNTATE!</span>\nLa sombra <b>${sh}</b> se ha unido a tu ejército.`;
   }
   extra += resonance(xp, g);
-  notify('Misión Diaria', `Has completado la misión diaria\n[Preparativos para volverse poderoso].\n\nRecompensas:\n• Recuperación total\n• Puntos de habilidad +3\n• Caja Aleatoria ×1\n• XP +${xp}  ·  Oro +${g}${extra}`);
+  notify('Misión Diaria', `Has completado la misión diaria\n[Preparativos para volverse poderoso].\n\nRecompensas:\n• Recuperación total\n• Puntos de atributo +3\n• Caja Aleatoria ×1\n• XP +${xp}  ·  Oro +${g}${extra}`);
   if (S.profile && S.totalDaily % 7 === 0) raiseDifficulty();
   if (!autoClaim && new Date().getHours() < 7) unlockTitle('early');
   if (S.streak >= 7) unlockTitle('iron');
@@ -228,7 +238,7 @@ function rollover() {
     dayLog(t).penalty = true;
     const hours = penaltyHours();
     S.penalty = { date: t, until: Date.now() + hours * 3.6e6, taskDone: false };
-    const loss = Math.round(maxHP() * (titleIs('overcame') ? 0.25 : 0.5) * Math.max(0.3, 1 - fx('penaltyHP')) * (heatOn('doublepen') ? 1.5 : 1));
+    const loss = Math.round(maxHP() * (titleIs('overcame') ? 0.25 : 0.5) * Math.max(0.3, 1 - fx('penaltyHP') - willGuard()) * (heatOn('doublepen') ? 1.5 : 1));
     S.hp = Math.max(1, S.hp - loss);
     S.daily = freshDaily(t);
     notify('ADVERTENCIA', `No has completado la misión diaria.\n\nSerás transportado a la <b>Zona de Castigo</b>.\n\n[Misión de Castigo: Sobrevivir]\nDuración: ${hours} h\nApps prohibidas: ${esc(S.block.apps || 'ninguna')}\nHP -${loss}`,
@@ -240,6 +250,9 @@ function rollover() {
   save();
   return true;
 }
+
+// WIL: each point over 10 softens the HP lost in a penalty by 1% (max 30%).
+const willGuard = () => Math.min(0.3, Math.max(0, (S.stats.wil || 10) - 10) / 100);
 
 const penaltyLeft = () => (S.penalty && S.penalty.until ? Math.max(0, (S.penalty.until - Date.now()) / 1000) : 0);
 
@@ -286,10 +299,10 @@ function useItem(id) {
   } else if (id === 'hp') { S.hp = maxHP(); notify('Notificación', 'HP restaurado por completo.'); }
   else if (id === 'mp') { S.mp = maxMP(); notify('Notificación', 'MP restaurado por completo.'); }
   else if (id === 'fat') { S.fatigue = 0; notify('Notificación', 'Fatiga: 0'); }
-  else if (id === 'stone') { S.ap += 1; notify('Notificación', 'Puntos de habilidad +1'); }
+  else if (id === 'stone') { S.ap += 1; notify('Notificación', 'Puntos de atributo +1'); }
   else if (id === 'capsule') { aka().capsule = true; notify('Akademiya', 'Cápsula de Conocimiento activada.\nTu próxima sesión de estudio rinde el doble.'); }
   else if (id === 'key') { addItem('key'); return goPortal(); }
-  else if (id === 'tonic') { addItem('tonic'); tab = 'status'; S.folds = S.folds || {}; S.folds.tree = true; render(); notify(ITEMS.tonic.name, 'Elegí una habilidad desbloqueada en el árbol y usá el elixir desde su detalle.'); return; }
+  else if (id === 'tonic') { addItem('tonic'); goTo('skills|tree|'); notify(ITEMS.tonic.name, 'Elegí una habilidad desbloqueada en el árbol y usá el elixir desde su detalle.'); return; }
   save(); render();
 }
 

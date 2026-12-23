@@ -44,21 +44,24 @@ const REAL_GAINS = [
   ['km', 'agi', 'Km corridos', (t) => t.run, 25],
   ['journal', 'int', 'Entradas de diario', () => Object.values(S.journal || {}).filter((j) => j.text).length, 10],
   ['pr', 'per', 'Récords personales', () => S.prs || 0, 5],
-  ['study', 'int', 'Horas de estudio', () => (S.aka ? S.aka.mins / 60 : 0), 10, 'varka'],
-  ['thesisper', 'per', 'Tesis defendidas', () => (S.aka ? S.aka.theses || 0 : 0), 1, 'varka'],
+  ['study', 'int', 'Horas de estudio', () => (S.aka ? S.aka.mins / 60 : 0), 10],
+  ['thesisper', 'per', 'Tesis defendidas', () => (S.aka ? S.aka.theses || 0 : 0), 1],
+  ['will', 'wil', 'Misiones diarias', () => S.totalDaily, 7],
 ];
+// Skills that say "sube con menos volumen" lower the amount needed per point (max −50%).
+const realEvery = (id, every) => every * (1 - Math.min(0.5, fx('real:' + id)));
 
 function checkRealStats() {
   if (!S.awakened || !S.profile) return;
   S.realGains = S.realGains || {};
   const t = totals();
-  for (const [id, stat, label, fn, every] of REAL_GAINS) {
-    const earned = Math.floor(fn(t) / every);
+  for (const [id, stat, label, fn, base] of REAL_GAINS) {
+    const earned = Math.floor(fn(t) / realEvery(id, base) + 1e-9);
     const had = S.realGains[id] || 0;
     if (earned > had) {
       S.stats[stat] += earned - had;
       S.realGains[id] = earned;
-      notify('Notificación', `Tu cuerpo se fortaleció con el entrenamiento real.\n\n<b>${STATS[stat][1]} +${earned - had}</b>\n(${label}: ${Math.floor(fn(t)).toLocaleString('es')} en total)`);
+      notify('Notificación', `${stat === 'wil' ? 'Tu voluntad se fortaleció con la constancia.' : 'Tu cuerpo se fortaleció con el entrenamiento real.'}\n\n<b>${STATS[stat][1]} +${earned - had}</b>\n(${label}: ${Math.floor(fn(t)).toLocaleString('es')} en total)`);
     }
   }
 }
@@ -102,13 +105,15 @@ function reevaluate() {
 function viewReeval() {
   const m = today().slice(0, 7), bests = monthBests();
   const n = Object.keys(bests).length, done = S.reeval && S.reeval.month === m;
-  return `<div class="win"><div class="win-title">Reevaluación de Rango</div>
+  return `<div class="win"><div class="win-title">Evaluación</div>
     <p class="muted" style="margin-top:0;font-size:14px">Una vez por mes, el Sistema mide tu rendimiento real con las pruebas de fuerza del mes (mínimo 3) y te asigna un rango por evaluación, independiente del nivel.</p>
     ${Object.keys(TESTS).map((id) => `<div class="row" style="padding:3px 0"><span>${TESTS[id].name}</span>
       <b>${bests[id] != null ? `${fmtTest(id, bests[id])} · ${LETTERS[gradeOf(id, bests[id])]}` : '<span class="muted">pendiente</span>'}</b></div>`).join('')}
     ${S.reeval ? `<p class="center" style="margin:10px 0 0">Último rango por evaluación: <b class="gold">${gradeName(S.reeval.grade)}</b> <span class="muted">(${S.reeval.month})</span></p>` : ''}
     ${done ? '<p class="center muted">Ya te reevaluaste este mes.</p>'
       : `<button class="btn block" id="rankEval" ${n < 3 ? 'disabled' : ''}>${n < 3 ? `Faltan ${3 - n} prueba${3 - n === 1 ? '' : 's'} este mes` : 'Solicitar reevaluación'}</button>`}
+    <hr><p class="muted" style="margin:0;font-size:14px">¿Cambió tu peso, tu tiempo o tu objetivo? Repetí el cuestionario inicial para ajustar la misión diaria. No toca tu progreso.</p>
+    <button class="btn block" id="reeval">Repetir evaluación</button>
   </div>`;
 }
 
@@ -181,16 +186,21 @@ function viewProgress() {
     return `<div class="label" style="margin-top:12px">${TESTS[id].name}</div>${lineChart(pts, { fmtV: (v) => fmtTest(id, Math.round(v)).replace(' reps', ''), lower: TESTS[id].lower })}`;
   }).join('');
   return `<div class="win"><div class="win-title">Progreso</div>
-    <div class="label">Constancia (últimas 8 semanas)</div>${weeklyChart()}
+    <div class="label">Récords</div>
+    ${Object.keys(TESTS).map((id) => `<div class="row" style="padding:2px 0"><span>${TESTS[id].name}</span><b>${testBest(id) != null ? fmtTest(id, testBest(id)) : '—'}</b></div>`).join('')}
+    <div class="row" style="padding:2px 0"><span>Mejor racha</span><b>${S.bestStreak} días</b></div>
+    <button class="btn block small" data-go="quests|tests|weekly">Registrar una prueba</button>
+    <div class="label" style="margin-top:12px">Constancia (últimas 8 semanas)</div>${weeklyChart()}
     <div class="label" style="margin-top:12px">Peso (kg)</div>${lineChart(weights, { goal: S.profile ? +S.profile.answers.goalWeight : null })}
     ${testCharts || '<p class="muted" style="font-size:14px;margin-top:12px">Hacé las pruebas de fuerza más de una vez para ver cómo mejoran tus récords.</p>'}
-    <hr><div class="label">Entrenamiento acumulado</div>
     ${S.aka && S.aka.mins ? `<div class="label" style="margin-top:12px">Horas de estudio por semana</div>${studyWeeksChart()}` : ''}
     <div class="label" style="margin-top:12px">Atributos por semana</div>${statsChart()}
-    ${REAL_GAINS.filter((g) => !g[5] || S.theme === 'varka').map(([id, stat, label, fn, every]) => {
-      const v = fn(t), next = (Math.floor(v / every) + 1) * every;
+    <hr><div class="label">Entrenamiento acumulado</div>
+    ${REAL_GAINS.map(([id, stat, label, fn, base]) => {
+      const every = realEvery(id, base), v = fn(t), next = (Math.floor(v / every + 1e-9) + 1) * every;
       return `<div class="row" style="padding:3px 0;font-size:15px"><span>${label}: <b>${(Math.round(v * 10) / 10).toLocaleString('es')}</b></span>
         <span class="muted">${STATS[stat][1]} +1 en ${(Math.round((next - v) * 10) / 10).toLocaleString('es')}</span></div>`;
     }).join('')}
+    ${viewStudyRecord()}
   </div>`;
 }

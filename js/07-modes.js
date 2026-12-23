@@ -52,7 +52,7 @@ function gmReadyNotice() {
   const ready = gmReady();
   if (ready && !S.gm.readyNotified) {
     S.gm.readyNotified = true;
-    notify(TT('Notificación', 'Carta del Gran Maestro'), TT('[Acceso concedido]\n\nEl Sistema registró dos semanas de constancia.\n\nCumpliste los requisitos del <b>Protocolo de Rango S</b>.\nAceptá la prueba en la pestaña Rutinas.', '"Te estuve observando estas dos semanas. Estás listo."\n— Varka\n\nCumpliste los requisitos del <b>Régimen del Gran Maestro</b>.\nAceptá la prueba en la pestaña Rutinas.'));
+    notify(TT('Notificación', 'Carta del Gran Maestro'), TT('[Acceso concedido]\n\nEl Sistema registró dos semanas de constancia.\n\nCumpliste los requisitos del <b>Protocolo de Rango S</b>.\nAceptá la prueba en Quests → Awakening.', '"Te estuve observando estas dos semanas. Estás listo."\n— Varka\n\nCumpliste los requisitos del <b>Régimen del Gran Maestro</b>.\nAceptá la prueba en Quests → Awakening.'));
   } else if (!ready && S.gm.readyNotified) {
     S.gm.readyNotified = false;
   }
@@ -109,7 +109,7 @@ function gmPerfectWeek() {
   S.gm.perfect = weekStart();
   S.ap += 1;
   if (S.theme === 'varka') S.gear.primos += 320; else addItem('tonic');
-  notify(TT('Protocolo de Rango S', 'Régimen del Gran Maestro'), TT('[Semana perfecta]\n\n7 de 7 misiones diarias bajo el Protocolo de Rango S.\n\nRecompensas:\n• +1 punto de habilidad\n• ⚗️ Elixir de Maestría', '[Semana perfecta]\n\n7 de 7 entrenamientos bajo el régimen del Gran Maestro.\n\nRecompensas:\n• Sello del Gran Maestro: +1 punto de habilidad\n• 💎 Protogemas +320'));
+  notify(TT('Protocolo de Rango S', 'Régimen del Gran Maestro'), TT('[Semana perfecta]\n\n7 de 7 misiones diarias bajo el Protocolo de Rango S.\n\nRecompensas:\n• +1 punto de atributo\n• ⚗️ Elixir de Maestría', '[Semana perfecta]\n\n7 de 7 entrenamientos bajo el régimen del Gran Maestro.\n\nRecompensas:\n• Sello del Gran Maestro: +1 punto de atributo\n• 💎 Protogemas +320'));
 }
 
 const GM_LETTERS = [
@@ -125,12 +125,12 @@ function viewGM() {
   const g = S.gm, v = S.theme === 'varka';
   const name = TT('Protocolo de Rango S', 'Régimen del Gran Maestro');
   if (g.unlocked) {
-    return `<div class="win gm-win"><div class="win-title">${name}</div>
+    return `<div class="win gm-win" id="gm"><div class="win-title">${name}</div>
       <p class="center" style="margin-top:0">${g.active ? '<b class="gold">ACTIVO</b>' : '<span class="muted">En pausa</span>'}</p>
       <ul style="font-size:14px;padding-left:18px;margin:6px 0">
         <li>${v ? 'Entrenamiento diario' : 'Misión diaria'} <b>×1,5</b> · rutinas con <b>+1 serie</b> y más carga</li>
         <li>XP de ${v ? 'entrenamiento, rutinas y dominios' : 'diaria, rutinas y mazmorras'} <b>+50%</b>${v ? ' · protogemas <b>×2</b>' : ''}</li>
-        <li>Semana perfecta (7/7): +1 punto de habilidad y ${v ? '320 💎' : 'un Elixir de Maestría'}</li>
+        <li>Semana perfecta (7/7): +1 punto de atributo y ${v ? '320 💎' : 'un Elixir de Maestría'}</li>
         <li>Dos ausencias en la misma semana y perdés el régimen</li>
       </ul>
       ${g.active ? `<p class="center muted" style="font-size:13px">Ausencias esta semana: ${(g.misses || []).filter((d) => weekStart(new Date(d + 'T12:00')) === weekStart()).length} / 2</p>` : ''}
@@ -138,7 +138,7 @@ function viewGM() {
     </div>`;
   }
   if (g.trial) {
-    return `<div class="win gm-win"><div class="win-title">${TT('Prueba del Protocolo S', 'Prueba del Gran Maestro')}</div>
+    return `<div class="win gm-win" id="gm"><div class="win-title">${TT('Prueba del Protocolo S', 'Prueba del Gran Maestro')}</div>
       <p class="center" style="margin-top:0;font-size:15px">Completá todo <b>hoy</b>. Podés hacerlo en partes a lo largo del día.</p>
       ${g.trial.steps.map((st, i) => `<div class="goal ${st.done ? 'done' : ''}"><span class="name">${st.unit === 'sec' ? `${st.name}: ${fmtMin(st.v)}` : `${st.v} × ${st.name}`}</span>
         ${st.done ? '<span class="check">✔</span>' : `${st.unit === 'sec' ? `<button class="btn small" data-rest="${st.v}" data-label="${esc(st.name)}">⏱</button>` : ''}<button class="btn small" data-gmstep="${i}">Hecho</button>`}</div>`).join('')}
@@ -147,7 +147,7 @@ function viewGM() {
   }
   const reqs = gmReqs(), ready = gmReady();
   const cooldown = g.lastFail && (Date.now() - new Date(g.lastFail + 'T12:00')) < 3 * 864e5;
-  return `<div class="win gm-win"><div class="win-title">${name}</div>
+  return `<div class="win gm-win" id="gm"><div class="win-title">${name}</div>
     <p style="margin-top:0;font-size:15px;font-style:italic">${TT('[El Sistema detecta potencial. Demostrá constancia para acceder al entrenamiento de un cazador de rango S.]', '"Si querés entrenar como yo, primero demostrá que podés sostenerlo." — Varka')}</p>
     <div class="label">Requisitos (últimos 14 días)</div>
     ${reqs.map(([label, have, need]) => `<div class="row" style="padding:3px 0"><span>${have >= need ? '✔' : '◻'} ${label}</span><b>${Math.min(have, need)} / ${need}</b></div>${bar('', Math.min(have, need), need)}`).join('')}
@@ -282,80 +282,6 @@ function viewCommissions() {
   </div>`;
 }
 
-/* ================= SEASONS ================= */
-
-// v2: 50 levels. Levels 1–30 keep their cost (120 each) and rewards; 31–50 cost 160 each.
-const SEASON_LEVELS = 50, SEASON_STEP = 120, SEASON_STEP_HI = 160;
-const seasonPtsFor = (lv) => (lv <= 30 ? lv * SEASON_STEP : 30 * SEASON_STEP + (lv - 30) * SEASON_STEP_HI);
-const seasonStepOf = (lv) => (lv <= 30 ? SEASON_STEP : SEASON_STEP_HI);
-const SEASON_PTS = { goal: 40, study: 40, daily: 100, routine: 60, dungeon: 80, secret: 50, emergency: 50, test: 40, side: 20, journal: 20, commission: 15, boss: 150 };
-const SEASON_NAMES = ['del Despertar', 'de la Puerta Roja', 'del Castillo del Demonio', 'de las Hormigas de Jeju', 'del Monarca', 'de los Cazadores',
-  'de la Mazmorra Doble', 'de los Gremios', 'de las Sombras', 'del Rango S', 'de la Reevaluación', 'del Nivel Nacional'];
-const SEASON_NAMES_VARKA = ['del Viento del Oeste', 'del Bosque Susurrante', 'del Espinadragón', 'de la Expedición', 'del Cabo del Juramento', 'del Lobo del Norte',
-  'de Barbatos', 'del Viñedo del Amanecer', 'del Valle Estelar', 'de la Orden', 'de Wolvendom', 'del Gran Maestro'];
-const seasonName = () => `Temporada ${(S.theme === 'varka' ? SEASON_NAMES_VARKA : SEASON_NAMES)[+today().slice(5, 7) - 1]}`;
-
-const tpGift = () => { S.tree.bonus = (S.tree.bonus || 0) + 1; };
-const SEASON_HI = {
-  31: ['🪙 400 de oro', () => gainGold(400)], 32: ['⚗️ Elixir de Maestría', () => addItem('tonic')],
-  33: ['✨ Aura de nombre', () => giveCosm('aura_cyan')], 34: ['🧪 Poción de HP + 🔷 MP', () => { addItem('hp'); addItem('mp'); }],
-  35: ['⭐ +1 punto de talento', tpGift], 36: ['🎁 Caja Aleatoria ×2', () => addItem('box', 2)],
-  37: ['💧 Poción de Fatiga ×2', () => addItem('fat', 2)], 38: ['🖼️ Marco para la tarjeta', () => giveCosm('frame_hex')],
-  39: ['⚗️ Elixir de Maestría', () => addItem('tonic')], 40: ['🏅 Título «Veterano de Temporada» + 💠 Piedra Rúnica', () => { addItem('stone'); unlockTitle('seasonvet'); }],
-  41: ['🪙 600 de oro', () => gainGold(600)], 42: ['🎁 Caja Aleatoria ×2', () => addItem('box', 2)],
-  43: ['✨ Aura de nombre', () => giveCosm('aura_violet')], 44: ['⚗️ Elixir de Maestría ×2', () => addItem('tonic', 2)],
-  45: ['⭐ +1 punto de talento', tpGift], 46: ['✨ Aura de nombre', () => giveCosm('aura_crimson')],
-  47: ['🪙 800 de oro', () => gainGold(800)], 48: ['🖼️ Marco para la tarjeta', () => giveCosm('frame_rune')],
-  49: ['💠 Piedra Rúnica', () => addItem('stone')],
-  50: ['👑 Título «Leyenda de Temporada» + aura exclusiva + ⭐ punto de talento', () => { unlockTitle('seasonlegend'); giveCosm('aura_gold'); tpGift(); S.seasonLegends = (S.seasonLegends || 0) + 1; }],
-};
-function seasonReward(lv) {
-  if (SEASON_HI[lv]) return { label: SEASON_HI[lv][0], give: SEASON_HI[lv][1] };
-  if (lv === 30) return { label: '🏆 Título «Campeón de Temporada» + Piedra Rúnica', give: () => { addItem('stone'); unlockTitle('season'); S.seasonWins = (S.seasonWins || 0) + 1; } };
-  if (lv % 10 === 0) return { label: '💠 Piedra Rúnica', give: () => addItem('stone') };
-  if (lv % 5 === 0) return { label: '🗝️ Llave + 💎 160', give: () => { addItem('key'); gainProto(160); } };
-  if (lv % 3 === 0) return { label: '🎁 Caja Aleatoria', give: () => addItem('box') };
-  return { label: `🪙 ${50 + lv * 10} de oro`, give: () => gainGold(50 + lv * 10) };
-}
-
-function ensureSeason() {
-  const id = today().slice(0, 7);
-  if (!S.season || S.season.id !== id) S.season = { id, pts: 0, lvl: 0 };
-}
-
-function seasonGain(kind) {
-  if (!S.awakened || !S.profile) return;
-  ensureSeason();
-  const se = S.season;
-  se.pts += Math.round((SEASON_PTS[kind] || 0) * (1 + fx('season:' + kind) + fx('season:all') + (typeof heatMult === 'function' ? heatMult() : 0)));
-  const got = [];
-  while (se.lvl < SEASON_LEVELS && se.pts >= seasonPtsFor(se.lvl + 1)) {
-    se.lvl++;
-    const r = seasonReward(se.lvl);
-    r.give();
-    got.push(`Nivel ${se.lvl}: ${r.label}`);
-  }
-  if (got.length) notify('Pase de Temporada', `${seasonName()}\n\n${got.join('\n')}`);
-}
-
-function viewSeason() {
-  ensureSeason();
-  const se = S.season;
-  const end = new Date(); end.setMonth(end.getMonth() + 1, 1); end.setHours(0, 0, 0, 0);
-  const days = Math.ceil((end - Date.now()) / 864e5);
-  const into = se.pts - seasonPtsFor(se.lvl), step = seasonStepOf(se.lvl + 1);
-  const next = [];
-  for (let lv = se.lvl + 1; lv <= Math.min(SEASON_LEVELS, se.lvl + 4); lv++) next.push(`<div class="row" style="font-size:14px;padding:2px 0"><span class="muted">Nivel ${lv}</span><span>${seasonReward(lv).label}</span></div>`);
-  const milestones = [30, 40, 50].filter((lv) => lv > se.lvl + 4).map((lv) => `<div class="row" style="font-size:13px;padding:2px 0"><span class="muted">Hito · nivel ${lv}</span><span>${seasonReward(lv).label}</span></div>`).join('');
-  return `<div class="win"><div class="win-title">Pase de Temporada</div>
-    <p class="center" style="margin-top:0"><b>${seasonName()}</b><br><span class="muted" style="font-size:14px">Termina en ${days} día${days === 1 ? '' : 's'}</span></p>
-    <div class="row"><span class="label">Nivel</span><b class="gold" style="font-size:22px">${se.lvl} / ${SEASON_LEVELS}</b></div>
-    ${se.lvl < SEASON_LEVELS ? `${bar('', into, step)}<div class="muted" style="font-size:13px;text-align:right">${into} / ${step} puntos</div>${next.join('')}${milestones}` : '<p class="center" style="color:var(--accent)">✔ ¡Pase completo! Leyenda de esta temporada.</p>'}
-    <details><summary class="muted" style="font-size:14px">¿Cómo sumo puntos?</summary>
-      <p style="font-size:14px">Diaria 100 · Jefe semanal 150 · Mazmorra 80 · Rutina 60 · Misión secreta 50 · Emergencia 50 · Prueba 40 · Secundaria 20 · Diario 20 · Encargo 15 · Meta semanal 40.<br>Niveles 1–30: 120 puntos cada uno; 31–50: 160. Cada mes empieza una temporada nueva desde cero.</p></details>
-  </div>`;
-}
-
 /* ================= CONSTELLATION ================= */
 
 // Your own constellation: six stars unlocked in order by personal milestones.
@@ -369,9 +295,9 @@ const CONSTELLATION = [
   { name: ['Ojo del Cazador', 'Mirada del Explorador'], req: 'Mejor racha de 30 días', prog: () => [S.bestStreak, 30],
     desc: 'Los eventos aleatorios aparecen más seguido (+15%) y las mazmorras raras son más probables.' },
   { name: ['Forja Interior', 'Forja de Mondstadt'], req: '75 rutinas completadas', prog: () => [S.routineLog.length, 75],
-    desc: 'Cada nivel otorga 4 puntos de habilidad en lugar de 3.' },
+    desc: 'Cada nivel otorga 4 puntos de atributo en lugar de 3.' },
   { name: ['Monarca de Su Propia Estrella', 'Estrella del Viento Libre'], req: 'Mejor racha de 100 días', prog: () => [S.bestStreak, 100],
-    desc: 'Toda la XP +10%. Además, cada misión diaria tiene 25% de activar la <b>Resonancia Estelar</b>: todas sus recompensas se duplican (XP, oro, caja, puntos de habilidad y 💎). Tu nombre brilla en dorado.' },
+    desc: 'Toda la XP +10%. Además, cada misión diaria tiene 25% de activar la <b>Resonancia Estelar</b>: todas sus recompensas se duplican (XP, oro, caja, puntos de atributo y 💎). Tu nombre brilla en dorado.' },
 ];
 const cons = () => S.cons || 0;
 const consName = (i) => CONSTELLATION[i].name[S.theme === 'varka' ? 1 : 0];

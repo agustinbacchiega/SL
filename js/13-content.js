@@ -163,7 +163,7 @@ const WEEKLY_REQUESTS_SL = [
   ['Sung Il-Hwan', 'Cazador desaparecido', 'A veces la mejor ayuda es escuchar.', 'Tené una conversación larga y sin pantallas con alguien.', 'social'],
 ];
 
-/* ---------- cosmetics (season pass) ---------- */
+/* ---------- cosmetics (past seasons, Monarch levels) ---------- */
 
 const COSMETICS = {
   aura_cyan: { type: 'aura', name: ['Aura Holográfica', 'Aura Anemo'] },
@@ -193,7 +193,7 @@ function viewCosmetics() {
       <button class="btn small" data-cosm="${id}">${S.cosm[type] === id ? 'Quitar' : 'Usar'}</button></div>`).join('')}`;
   };
   return fold('cosm', `${owned.length} desbloqueado${owned.length === 1 ? '' : 's'}`, `<div class="win"><div class="win-title">Apariencia</div>
-    <p class="muted" style="margin-top:0;font-size:14px">Cosméticos del pase de temporada: el aura cambia tu nombre en Estado y el marco cambia tu tarjeta.</p>
+    <p class="muted" style="margin-top:0;font-size:14px">El aura cambia tu nombre en Status y el marco cambia tu tarjeta.</p>
     ${row('aura', 'Aura de nombre')}${row('frame', 'Marco de tarjeta')}</div>`);
 }
 
@@ -203,7 +203,7 @@ function checkNewTitles() {
   if (!S.awakened || !S.profile) return;
   if ((S.engine.followed || 0) >= 30) unlockTitle('tactician');
   if (Object.keys(S.dom.types || {}).length >= 8) unlockTitle('keymaster');
-  const v = Object.values(S.stats), lo = Math.min(...v), hi = Math.max(...v);
+  const v = CORE_STATS.map((k) => S.stats[k]), lo = Math.min(...v), hi = Math.max(...v);
   if (lo >= 30 && hi <= lo * 1.25) unlockTitle('balanced');
   if (S.season && S.season.lvl >= 40) unlockTitle('seasonvet');
   if ((S.shadows || []).length >= 50) unlockTitle('shadowlord');

@@ -10,7 +10,10 @@ const STATS = {
   agi: ['AGILIDAD', 'AGI'],
   int: ['INTELIGENCIA', 'INT'],
   per: ['PERCEPCIÓN', 'PER'],
+  wil: ['VOLUNTAD', 'WIL'],
 };
+// Attributes with a skill tree and training activities. WIL only grows from constancy.
+const CORE_STATS = ['str', 'vit', 'agi', 'int', 'per'];
 
 // Daily Quest canon: "Preparations to Become Powerful"
 const EXERCISES = {
@@ -30,11 +33,11 @@ const ITEMS = {
   mp: { ico: '🔷', name: 'Poción de Maná', desc: 'Restaura todo el MP.', price: 150 },
   fat: { ico: '💧', name: 'Poción de Recuperación de Fatiga', desc: 'Reduce la fatiga a 0.', price: 200 },
   key: { ico: '🗝️', name: 'Llave de Mazmorra Instantánea', desc: 'Abre una mazmorra: un desafío extra con gran recompensa.', price: 600 },
-  stone: { ico: '💠', name: 'Piedra Rúnica: Bonus', desc: 'Otorga 1 punto de habilidad.', price: 1500 },
-  capsule: { ico: '🧠', name: 'Cápsula de Conocimiento', desc: 'De la tienda de Dori: tu próxima sesión de estudio da el doble de créditos y XP.', price: 300, varka: true },
+  stone: { ico: '💠', name: 'Piedra Rúnica: Bonus', desc: 'Otorga 1 punto de atributo.', price: 1500 },
+  capsule: { ico: '🧠', name: 'Cápsula de Conocimiento', desc: 'Tu próxima sesión de estudio da el doble de oro y XP.', price: 300 },
 };
 
-ITEMS.tonic = { ico: '⚗️', name: 'Elixir de Maestría', desc: 'Suma 20 puntos de maestría a una habilidad del árbol que elijas.', price: 0, noShop: true };
+ITEMS.tonic = { ico: '⚗️', name: 'Elixir de Maestría', desc: 'Suma 20 puntos de maestría a una habilidad del árbol que elijas.', price: 750 };
 
 // Theme-dependent text: TT('Solo Leveling text', 'Favonius text').
 const TT = (sl, vk) => (S.theme === 'varka' ? vk : sl);
@@ -49,7 +52,7 @@ const TITLES = {
   early: { name: 'Coraje del Débil', desc: 'Misión secreta: completar la misión diaria antes de las 7:00.', bonus: 'Las misiones de emergencia duran 1 h más', secret: true },
   iron: { name: 'Voluntad Inquebrantable', desc: '7 misiones diarias seguidas.', bonus: 'Una vez por mes, si perdés la racha, conservás la mitad' },
   demon: { name: 'Cazador de Demonios', desc: '30 misiones diarias seguidas.', bonus: 'Los castigos duran la mitad del tiempo' },
-  beyond: { name: 'El que Superó sus Límites', desc: 'Superaste el doble de los objetivos diarios en un día.', bonus: 'Superar los límites golpea al jefe y suma temporada ×3' },
+  beyond: { name: 'El que Superó sus Límites', desc: 'Superaste el doble de los objetivos diarios en un día.', bonus: 'Superar los límites golpea tres veces al jefe semanal' },
   body: { name: 'Cuerpo Despertado', desc: 'Alcanzaste tu peso objetivo.', bonus: 'Todas las estadísticas se sienten más ligeras (XP +10%)' },
   red: { name: 'Superviviente de la Puerta Roja', desc: 'Despejar una Puerta Roja (mazmorra rara).', bonus: 'Una vez por semana podés forzar una Puerta Roja' },
   double: { name: 'Elegido del Templo', desc: 'Sobreviviste a la Mazmorra Doble.', bonus: 'Revela la mazmorra secreta Ecos de Cartenon', secret: true },
@@ -80,11 +83,11 @@ const TITLES = {
   tactician: { name: 'Estratega del Sistema', desc: 'Completar 30 misiones recomendadas por el motor de misiones.', bonus: 'El motor de misiones muestra 1 recomendación más' },
   keymaster: { name: 'Guardián de las Llaves', desc: 'Despejar 8 tipos distintos de mazmorra.', bonus: 'Podés despejar una mazmorra más por día' },
   balanced: { name: 'Equilibrio Perfecto', desc: 'Tener los 5 atributos en 30 o más, sin que ninguno supere al menor en más de un 25%.', bonus: 'Todas las habilidades del árbol ganan maestría un 50% más rápido' },
-  seasonvet: { name: 'Veterano de Temporada', desc: 'Llegar al nivel 40 de un pase de temporada.', bonus: 'Puntos de temporada +10%' },
-  seasonlegend: { name: 'Leyenda de Temporada', desc: 'Completar los 50 niveles de un pase de temporada.', bonus: 'Puntos de temporada +15% y misión de élite diaria' },
+  seasonvet: { name: 'Veterano de Temporada', desc: 'Llegar al nivel 40 de un pase de temporada.', bonus: 'Toda la XP +5%' },
+  seasonlegend: { name: 'Leyenda de Temporada', desc: 'Completar los 50 niveles de un pase de temporada.', bonus: 'Toda la XP +7,5% y misión de élite diaria' },
   shadowlord: { name: 'Señor del Ejército', desc: 'Tener 50 sombras en tu ejército.', bonus: 'El ejército debilita un 10% extra al jefe semanal', secret: true },
   mentor: { name: 'Pilar de la Comunidad', desc: 'Completar 10 peticiones semanales.', bonus: 'Podés cambiar la petición semanal una vez más' },
-  scholar: { name: 'Erudito del Despertar', desc: 'Acumular 50 horas de estudio.', bonus: 'Maestría de INT +50% y créditos de estudio +20%' },
+  scholar: { name: 'Erudito del Despertar', desc: 'Acumular 50 horas de estudio.', bonus: 'Maestría de INT +50% y oro por estudiar +20%' },
   architect: { name: 'Arquitecto de Habilidades', desc: 'Desbloquear 3 habilidades definitivas.', bonus: 'Las activas del árbol cuestan la mitad de MP', secret: true },
 };
 
@@ -401,31 +404,25 @@ function routineCard(id, open) {
   </details>`;
 }
 
-function viewRoutines() {
-  const plan = weekPlan();
-  const ti = (new Date().getDay() + 6) % 7;
-  const todayId = plan[ti];
-  const rec = recommended();
-  const a = S.profile.answers;
-  return viewRoutinesTabs(`${viewGM()}<div class="win"><div class="win-title">Plan Semanal</div>
+// Quests → Daily: today's training, with the plan and the whole library folded below.
+function viewTraining() {
+  const plan = weekPlan(), ti = (new Date().getDay() + 6) % 7, todayId = plan[ti];
+  const rec = recommended(), a = S.profile.answers, restId = RSET().rest;
+  const first = [...rec, restId].filter((id, i, l) => id !== todayId && l.indexOf(id) === i);
+  const more = Object.keys(RSET().lib).filter((id) => id !== todayId && !first.includes(id));
+  return `<div class="win" id="training"><div class="win-title">Entrenamiento de Hoy</div>
+    ${todayId ? routineCard(todayId) : `<p class="center">Hoy es día de descanso.<br><span class="muted">La misión diaria sigue activa. Si querés moverte, hacé <b>${ALL_ROUTINES()[restId].name}</b>.</span></p>`}
+    <p class="center timer rest-view" style="min-height:1.2em"></p>
+  </div>
+  ${fold('rec', `${first.length + more.length} rutinas`, `<div class="win"><div class="win-title">Plan y Biblioteca</div>
     ${cycleFocus() ? `<p class="center" style="margin:0 0 4px;font-size:15px">Ciclo del mes: <b class="gold">${CYCLES[cycleFocus()].name}</b> <span class="muted">· ${CYCLES[cycleFocus()].desc}</span></p>` : ''}
     <p class="center muted" style="margin-top:0;font-size:15px">Objetivo: <b>${GOALS[a.goal]}</b> · ${TRAIN_DAYS[+a.activity].length} días de entrenamiento${a.injury !== 'none' ? ' · ejercicios adaptados a tu lesión' : ''}</p>
     ${plan.map((id, i) => `<div class="row" style="padding:5px 8px;${i === ti ? 'border:1px solid var(--line);border-radius:4px;box-shadow:0 0 8px var(--glow)' : ''}">
       <span class="label">${DAYS[i]}</span><span>${id ? ALL_ROUTINES()[id].name : '<span class="muted">Descanso</span>'}${id && routineDone(id) ? ' ✔' : ''}</span></div>`).join('')}
-  </div>
-  <div class="win"><div class="win-title">Entrenamiento de Hoy</div>
-    ${todayId ? routineCard(todayId, true) : `<p class="center">Hoy es día de descanso.<br><span class="muted">La misión diaria sigue activa. Si querés moverte, hacé <b>${ALL_ROUTINES()[RSET().rest].name}</b>.</span></p>`}
-    <p class="center timer" id="rest" style="min-height:1.2em">${rest ? `${rest.label || 'Descanso'}: ${Math.ceil((rest.end - Date.now()) / 1000)} s` : ''}</p>
-  </div>
-  ${fold('rec', 'Para tu objetivo', `<div class="win"><div class="win-title">Recomendadas</div>
-    ${rec.filter((id) => id !== todayId).map((id) => routineCard(id)).join('')}
-    ${todayId !== RSET().rest ? routineCard(RSET().rest) : ''}
-  </div>`)}
-  ${fold('tests', 'Récords y títulos por marca', viewTests())}
-  ${fold('reeval', S.reeval ? `Último: ${gradeName(S.reeval.grade)}` : 'Una vez por mes', viewReeval())}
-  ${fold('other', 'El resto de la biblioteca', `<div class="win"><div class="win-title">Otras Rutinas</div>
-    ${Object.keys(RSET().lib).filter((id) => !rec.includes(id) && id !== RSET().rest && id !== todayId).map((id) => routineCard(id)).join('')}
-  </div>`)}`);
+    <hr><div class="label">Para tu objetivo</div>
+    ${first.map((id) => routineCard(id)).join('')}
+    ${more.length ? `<div class="label" style="margin-top:10px">Otras rutinas</div>${more.map((id) => routineCard(id)).join('')}` : ''}
+  </div>`)}`;
 }
 
 // Hidden theme: Knights of Favonius (Varka, Genshin Impact). Pure text/color reskin;
@@ -594,7 +591,7 @@ function computePlan(a) {
   const kcal = Math.round(tdee * { fat: 0.8, muscle: 1.1, recomp: 0.95, endurance: 1, health: 1 }[a.goal] / 10) * 10;
   return {
     targets: t,
-    stats: { str: 8 + push * 3, agi: 8 + run * 3, vit: 8 + act * 3, int: 10, per: 10 },
+    stats: { str: 8 + push * 3, agi: 8 + run * 3, vit: 8 + act * 3, int: 10, per: 10, wil: 10 },
     bmi: w / (h / 100) ** 2,
     bmr: Math.round(bmr), tdee: Math.round(tdee), kcal,
     protein: Math.round(w * { fat: 2, muscle: 1.8, recomp: 2, endurance: 1.4, health: 1.2 }[a.goal]),

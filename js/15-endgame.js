@@ -27,7 +27,7 @@ function raiseCanon() {
   if (!k) return false;
   S.canon.unlocked[k] = (S.canon.unlocked[k] || 0) + 1;
   S.canon.tier[k] = S.canon.unlocked[k];
-  notify('Más allá del canon', `Superaste el estándar del Sistema.\n\nAhora la dificultad sube por calidad:\n<b>${CANON_VARIANTS[k][S.canon.tier[k]][0]}</b>${canonMult(k) < 1 ? ` (${Math.round(tgt(k))} reps)` : ''}\n\nXP de la diaria +${Math.round(canonBonus() * 100)}% por las variantes.\nPodés volver a una variante anterior en Sistema → Dificultad.`);
+  notify('Más allá del canon', `Superaste el estándar del Sistema.\n\nAhora la dificultad sube por calidad:\n<b>${CANON_VARIANTS[k][S.canon.tier[k]][0]}</b>${canonMult(k) < 1 ? ` (${Math.round(tgt(k))} reps)` : ''}\n\nXP de la diaria +${Math.round(canonBonus() * 100)}% por las variantes.\nPodés volver a una variante anterior en System → Dificultad.`);
   return true;
 }
 
@@ -94,7 +94,7 @@ function specStep(i) {
   if (tr.steps.every((x) => x.done)) {
     S.spec = tr.choice; S.specTrial = null;
     const xp = gainXP(800);
-    notify('Segundo Cambio de Clase', `<span class="arise">${TT('¡LEVÁNTATE!', '¡POR MONDSTADT!')}</span>\n\nEspecialización: <b>${specName(S.spec)}</b>\n\n${SPECS[S.spec].desc}\n\nSe abrió su árbol propio (Estado → Árbol, pestaña ${SPECS[S.spec].ico}).\n\nXP +${xp}`);
+    notify('Segundo Cambio de Clase', `<span class="arise">${TT('¡LEVÁNTATE!', '¡POR MONDSTADT!')}</span>\n\nEspecialización: <b>${specName(S.spec)}</b>\n\n${SPECS[S.spec].desc}\n\nSe abrió su árbol propio (Skills, pestaña ${SPECS[S.spec].ico}).\n\nXP +${xp}`);
   }
   save(); render();
 }
@@ -324,7 +324,7 @@ function viewHeat() {
   if (S.level < 50) return '';
   const n = (S.heat && S.heat.rules) ? S.heat.rules.length : 0;
   return fold('heat', n ? `${n} regla${n > 1 ? 's' : ''} · XP +${Math.round(heatMult() * 100)}%` : 'Desactivado', `<div class="win heat-win"><div class="win-title">${heatName()}</div>
-    <p class="muted" style="margin-top:0;font-size:14px">Reglas voluntarias para quien ya domina el Sistema. Cada una suma XP y puntos de temporada. Las que activás se pueden quitar desde el lunes siguiente.</p>
+    <p class="muted" style="margin-top:0;font-size:14px">Reglas voluntarias para quien ya domina el Sistema. Cada una suma XP. Las que activás se pueden quitar desde el lunes siguiente.</p>
     ${Object.entries(HEAT_RULES).map(([id, R]) => `<div class="item"><div class="info"><b>${R.name}</b> <span class="tag">+${Math.round(R.bonus * 100)}%</span><div class="desc">${R.desc}</div></div>
       <button class="btn small ${heatOn(id) ? 'danger' : ''}" data-heat="${id}">${heatOn(id) ? 'Activa' : 'Activar'}</button></div>`).join('')}
   </div>`);

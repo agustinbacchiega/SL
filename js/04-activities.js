@@ -48,24 +48,32 @@ function rollEvent(force) {
   save();
 }
 
+const emergencyOpen = () => { const ev = S.event; return !!(ev && ev.type === 'emergency' && ev.date === today() && !ev.done && ev.until > Date.now()); };
+
+// Quests → Special
+function viewEmergency() {
+  const ev = S.event;
+  if (!ev || ev.date !== today() || ev.type !== 'emergency') return '';
+  const left = (ev.until - Date.now()) / 1000;
+  return `<div class="win" id="emergency" style="--line:var(--red);--glow:var(--red-glow)"><div class="win-title">Misión de Emergencia</div>
+    <p class="center" style="margin-top:0"><b>${ev.task}</b><br><span class="muted">Recompensa: XP +120 · Caja Aleatoria</span></p>
+    ${ev.done ? '<p class="center" style="color:var(--accent)">✔ Completada</p>'
+      : left <= 0 ? '<p class="center red">Tiempo agotado.</p>'
+      : `<div class="center big-level red" style="font-size:32px" id="emg">${fmt(left)}</div><button class="btn block danger" id="emgDone">Completada</button>`}</div>`;
+}
+
+// System: today's random event (emergencies are quests and only leave a link here).
 function viewEvent() {
   const ev = S.event;
   if (!ev || ev.date !== today()) return '';
-  if (ev.type === 'emergency') {
-    const left = (ev.until - Date.now()) / 1000;
-    return `<div class="win" style="--line:var(--red);--glow:var(--red-glow)"><div class="win-title">Misión de Emergencia</div>
-      <p class="center" style="margin-top:0"><b>${ev.task}</b><br><span class="muted">Recompensa: XP +120 · Caja Aleatoria</span></p>
-      ${ev.done ? '<p class="center" style="color:var(--accent)">✔ Completada</p>'
-        : left <= 0 ? '<p class="center red">Tiempo agotado.</p>'
-        : `<div class="center big-level red" style="font-size:32px" id="emg">${fmt(left)}</div><button class="btn block danger" id="emgDone">Completada</button>`}</div>`;
-  }
   const text = {
+    emergency: `⚠ Misión de Emergencia: ${ev.task}. ${ev.done ? 'Completada.' : emergencyOpen() ? 'En curso.' : 'Tiempo agotado.'}`,
     merchant: `🛒 Comerciante ambulante: ${ITEMS[ev.item] ? ITEMS[ev.item].name : ''} a mitad de precio en la Tienda${ev.done ? ' (ya compraste)' : ''}.`,
     gate: `🗝️ Una puerta apareció: recibiste ${ev.got && !ev.got.startsWith('Llave') ? ev.got : 'una Llave de Mazmorra'}.`,
     blessing: '✨ Bendición del Sistema: toda la XP de hoy +50%.',
     chest: `💰 Encontraste un cofre abandonado: +${ev.gold} de oro.`,
   }[ev.type];
-  return `<div class="win"><div class="win-title">Evento de Hoy</div><p class="center" style="margin:0">${text}</p></div>`;
+  return `<div class="win"><div class="win-title">Evento de Hoy</div><p class="center" style="margin:0">${text}</p>${emergencyOpen() ? '<button class="btn block" data-go="quests|emergency|special">Ir a la misión</button>' : ''}</div>`;
 }
 
 function completeEmergency() {
@@ -114,7 +122,7 @@ function recordTest(id) {
   if (pr) S.prs = (S.prs || 0) + 1;
   let tp = '';
   if (pr && hasSkill('Intención Asesina') && S.tree.killerMonth !== today().slice(0, 7)) { S.tree.killerMonth = today().slice(0, 7); S.tree.bonus = (S.tree.bonus || 0) + 1; tp = '\n[Intención Asesina] +1 punto de talento'; }
-  if (darshanOn('spantamad')) addCredits(30);
+  if (darshanOn('spantamad')) studyGold(30);
   if (base) { hitBoss('test', T.stat); if (hasSkill('Intención Asesina')) hitBoss('test', T.stat); }
   masteryEvent('test', T.stat, pr ? 3 : 1);
   if (pr) gainProto(10);
@@ -160,7 +168,7 @@ const ACHIEVEMENTS = [
   ['seminars', 'Seminarios completados', () => (S.aka ? S.aka.semDone || 0 : 0), [1, 5, 15, 40]],
 ];
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
-const achReward = (i) => `${100 * (i + 1)} de oro${i >= 2 ? ' · Caja Aleatoria' : ''}${i >= 3 ? ' · +1 punto de habilidad' : ''}`;
+const achReward = (i) => `${100 * (i + 1)} de oro${i >= 2 ? ' · Caja Aleatoria' : ''}${i >= 3 ? ' · +1 punto de atributo' : ''}`;
 
 // Study is now in both themes; the flag stays for any future theme-only entry.
 const visibleAch = () => ACHIEVEMENTS.filter((x) => !x[4] || S.theme === 'varka');
@@ -249,7 +257,6 @@ const bossName = () => {
 };
 
 function hitBoss(kind, stat) {
-  seasonGain(kind);
   ensureBoss();
   const b = S.boss;
   if (!b || b.defeated) return;
@@ -268,7 +275,6 @@ function hitBoss(kind, stat) {
   const g = gainGold(300);
   addItem('box'); addItem('key');
   gainProto(160);
-  seasonGain('boss');
   dayLog().boss = bossName();
   masteryEvent('boss');
   notify('Jefe Semanal', `¡Has derrotado a <b>${bossName()}</b>!\n\nRecompensas:\n• XP +${xp}\n• Oro +${g}\n• Caja Aleatoria ×1\n• Llave de Mazmorra ×1\n\nUn nuevo jefe aparecerá el lunes.`);
@@ -410,7 +416,7 @@ async function makeCard() {
   x.fillStyle = text; x.font = F(96, 700);
   x.fillText(S.name, W / 2, 270);
   x.font = F(40); x.fillStyle = muted;
-  x.fillText(themed(`${S.job === 'Ninguno' ? 'Sin clase' : S.job} · ${S.title ? TITLES[S.title].name : 'Sin título'}`), W / 2, 330);
+  x.fillText(themed(`${S.job === 'Ninguno' ? 'Class: UNKNOWN' : S.job} · ${S.title ? TITLES[S.title].name : 'Sin título'}`), W / 2, 330);
   // level + rank
   x.fillStyle = text; x.font = F(180, 700);
   x.fillText(String(S.level), W / 2 - 200, 560);
@@ -421,7 +427,7 @@ async function makeCard() {
   // stats
   x.strokeStyle = line; x.lineWidth = 2; x.beginPath(); x.moveTo(120, 670); x.lineTo(W - 120, 670); x.stroke();
   Object.entries(STATS).forEach(([k, [, ab]], i) => {
-    const cx = 160 + i * 190;
+    const cx = 130 + i * 164;
     x.fillStyle = muted; x.font = F(34); x.fillText(ab, cx, 730);
     x.fillStyle = text; x.font = F(64, 700); x.fillText(String(S.stats[k]), cx, 800);
   });

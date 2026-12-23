@@ -33,7 +33,7 @@ function activityByStat(n = 28) {
 function weakStat() {
   const c = activityByStat(28), total = Object.values(c).reduce((a, v) => a + v, 0);
   if (total < 10) {
-    const k = Object.keys(S.stats).sort((a, b) => S.stats[a] - S.stats[b])[0];
+    const k = [...CORE_STATS].sort((a, b) => S.stats[a] - S.stats[b])[0];
     return { k, by: 'stats' };
   }
   const k = Object.keys(c).sort((a, b) => c[a] - c[b] || S.stats[a] - S.stats[b])[0];
@@ -50,10 +50,10 @@ function insights() {
   if (logged < 7) add('coverage', 95, `Todavía hay pocos registros: ${plural(logged, 'día', 'días')} con actividad en las últimas 4 semanas.`, 'Con al menos 7 días el análisis puede detectar patrones. Mientras tanto, solo uso tus atributos y lo que ya registraste.');
 
   // Attribute balance (current values: always available).
-  const st = Object.entries(S.stats).sort((a, b) => b[1] - a[1]);
+  const st = CORE_STATS.map((k) => [k, S.stats[k]]).sort((a, b) => b[1] - a[1]);
   const [hiK, hiV] = st[0], [loK, loV] = st[st.length - 1];
   const nodesBy = (k) => TREE.filter((n) => n.stat === k && hasNode(n.id)).length;
-  if (hiV - loV >= 8) add('gap', 70, `${STATS[hiK][1]} (${hiV}) es tu atributo más alto y ${STATS[loK][1]} (${loV}) el más bajo.`, `Diferencia de ${hiV - loV} puntos. En el árbol tenés ${nodesBy(hiK)} habilidades de ${STATS[hiK][1]} y ${nodesBy(loK)} de ${STATS[loK][1]}. Las ramas altas de ${STATS[loK][1]} piden ${STATS[loK][1]} 25–50.`, { label: 'Ver árbol', go: `status|tree|${loK}` });
+  if (hiV - loV >= 8) add('gap', 70, `${STATS[hiK][1]} (${hiV}) es tu atributo más alto y ${STATS[loK][1]} (${loV}) el más bajo.`, `Diferencia de ${hiV - loV} puntos. En el árbol tenés ${nodesBy(hiK)} habilidades de ${STATS[hiK][1]} y ${nodesBy(loK)} de ${STATS[loK][1]}. Las ramas altas de ${STATS[loK][1]} piden ${STATS[loK][1]} 25–50.`, { label: 'Ver árbol', go: `skills|tree|${loK}` });
 
   // Where activity goes.
   const c = activityByStat(28), total = Object.values(c).reduce((a, v) => a + v, 0);
@@ -67,7 +67,7 @@ function insights() {
   const h = S.statHist;
   if (h.length >= 3) {
     const a = h[Math.max(0, h.length - 5)], b = h[h.length - 1];
-    const gains = Object.keys(S.stats).map((k) => [k, b.stats[k] - a.stats[k]]).sort((x, y) => y[1] - x[1]);
+    const gains = CORE_STATS.map((k) => [k, b.stats[k] - a.stats[k]]).sort((x, y) => y[1] - x[1]);
     add('growth', 55, `Desde la semana del ${shortDate(a.w)}: ${gains.map(([k, g]) => `${STATS[k][1]} ${g >= 0 ? '+' : ''}${g}`).join(' · ')}.`, `Comparación de ${plural(h.length >= 5 ? 4 : h.length - 1, 'semana', 'semanas')} de instantáneas de tus atributos.`);
   }
 
@@ -98,7 +98,7 @@ function insights() {
   const sideNames = new Set(pastDays(21).flatMap((d) => LG(d).side || []));
   const ageOk = (q) => q.id < 1e6 || Date.now() - q.id > 21 * 864e5;
   const stale = S.side.filter((q) => ageOk(q) && !sideNames.has(q.name) && q.done !== today());
-  if (stale.length && logged >= 7) add('stale', 60, `${stale.length === 1 ? `«${stale[0].name}» no se completó` : `${stale.length} misiones secundarias no se completaron`} en 21 días.`, `${stale.length > 1 ? `Por ejemplo: ${stale.slice(0, 2).map((q) => `«${q.name}»`).join(', ')}. ` : ''}Una misión que nunca se hace solo ocupa lugar: hacela más chica o cambiala por otra en Sistema.`, { label: 'Revisar misiones', go: 'more||' });
+  if (stale.length && logged >= 7) add('stale', 60, `${stale.length === 1 ? `«${stale[0].name}» no se completó` : `${stale.length} misiones secundarias no se completaron`} en 21 días.`, `${stale.length > 1 ? `Por ejemplo: ${stale.slice(0, 2).map((q) => `«${q.name}»`).join(', ')}. ` : ''}Una misión que nunca se hace solo ocupa lugar: hacela más chica o cambiala por otra en Sistema.`, { label: 'Revisar misiones', go: 'system|difficulty|' });
 
   // Repetitive routines.
   const rl = pastDays(28).flatMap((d) => LG(d).routines || []);
@@ -112,14 +112,14 @@ function insights() {
   let run = 0;
   for (const d of daysBack(30)) { const L = d === today() ? { ...LG(d), daily: S.daily.claimed } : LG(d); if (L.daily || L.routines) run++; else break; }
   const rested = pastDays(10).some((d) => (LG(d).routines || []).some(isRestRoutine)) || (LG(today()).routines || []).some(isRestRoutine);
-  if (run >= 10 && !rested) add('rest', 80, `Llevás ${run} días seguidos entrenando sin una rutina de recuperación.`, `Tu fatiga actual es ${Math.round(S.fatigue)}. Una sesión de movilidad (${ALL_ROUTINES()[RSET().rest].name}) mantiene la racha y baja la fatiga.`, { label: 'Ver rutina', go: 'routines|rec|' });
+  if (run >= 10 && !rested) add('rest', 80, `Llevás ${run} días seguidos entrenando sin una rutina de recuperación.`, `Tu fatiga actual es ${Math.round(S.fatigue)}. Una sesión de movilidad (${ALL_ROUTINES()[RSET().rest].name}) mantiene la racha y baja la fatiga.`, { label: 'Ver rutina', go: 'quests|rec|daily' });
   else if (S.fatigue >= 70) add('fatigue', 78, `Tu fatiga está en ${Math.round(S.fatigue)}.`, 'El motor de misiones va a priorizar actividades livianas hoy. Una rutina de recuperación o el Santuario bajan la fatiga.');
 
   // Declared time vs measured time.
   const timed = pastDays(28).map(LG).filter((L) => L.timer >= 300);
   if (timed.length >= 5 && S.profile) {
     const avg = Math.round(timed.reduce((a, L) => a + L.timer, 0) / timed.length / 60), decl = +S.profile.answers.time;
-    if (avg > decl * 1.5 || avg < decl * 0.5) add('time', 60, `Declaraste ${decl} min por día, pero tu promedio cronometrado es ${avg} min (${timed.length} sesiones).`, `Repetir la evaluación ajusta la cantidad de ejercicios de las rutinas a tu tiempo real.`, { label: 'Repetir evaluación', go: 'more||' });
+    if (avg > decl * 1.5 || avg < decl * 0.5) add('time', 60, `Declaraste ${decl} min por día, pero tu promedio cronometrado es ${avg} min (${timed.length} sesiones).`, `Repetir la evaluación ajusta la cantidad de ejercicios de las rutinas a tu tiempo real.`, { label: 'Repetir evaluación', go: 'system|difficulty|' });
   }
 
   // Mood vs performance (deeper with INT/PER skills).
@@ -133,13 +133,13 @@ function insights() {
   // Keys sitting unused.
   if (keys() >= 8) {
     const cleared = pastDays(28).filter((d) => LG(d).dungeon).length;
-    add('keys', 50, `Tenés ${keys()} llaves y despejaste mazmorras ${plural(cleared, 'día', 'días')} en las últimas 4 semanas.`, `Las de 2–3 llaves (Asedio, Laberinto, Abismo) usan más llaves y dan más recompensa. Son opcionales.`, { label: 'Abrir el portal', go: 'quests|portal|' });
+    add('keys', 50, `Tenés ${keys()} llaves y despejaste mazmorras ${plural(cleared, 'día', 'días')} en las últimas 4 semanas.`, `Las de 2–3 llaves (Asedio, Laberinto, Abismo) usan más llaves y dan más recompensa. Son opcionales.`, { label: 'Abrir el portal', go: 'quests|portal|special' });
   }
 
   // Unspent talent points.
   if (tpFree() >= 2) {
     const ready = TREE.filter((n) => nodeVisible(n) && nodeState(n) === 'ready');
-    add('talent', 52, `Tenés ${tpFree()} puntos de talento sin usar.`, ready.length ? `${plural(ready.length, 'habilidad está lista', 'habilidades están listas')} para desbloquear, por ejemplo [${nodeName(ready[0])}].` : 'Ninguna habilidad cumple todavía su condición de despertar: mirá los requisitos en el árbol.', { label: 'Ver árbol', go: `status|tree|${ready[0] ? ready[0].stat || 'syn' : ''}` });
+    add('talent', 52, `Tenés ${tpFree()} puntos de talento sin usar.`, ready.length ? `${plural(ready.length, 'habilidad está lista', 'habilidades están listas')} para desbloquear, por ejemplo [${nodeName(ready[0])}].` : 'Ninguna habilidad cumple todavía su condición de despertar: mirá los requisitos en el árbol.', { label: 'Ver árbol', go: `skills|tree|${ready[0] ? ready[0].stat || 'syn' : ''}` });
   }
 
   // Sleep vs performance.
@@ -227,7 +227,7 @@ function buildWeekGoals() {
   const t2 = noData ? plan : clamp(Math.round(avgRout) + 1, 2, plan + 1);
   c.push({ kind: 'routine', target: t2, score: plan - avgRout, why: why(noData ? `Tu plan tiene ${plan} días de entrenamiento.` : `Promedio: ${avgRout.toFixed(1).replace('.', ',')} rutinas por semana; tu plan tiene ${plan} días.`) });
   const w = weakStat();
-  if (w.by === 'activity' || Object.values(S.stats).some((v) => v - S.stats[w.k] >= 8)) c.push({ kind: 'weak', stat: w.k, target: 2, score: 6, why: w.by === 'activity' ? `${STATS[w.k][1]} recibió ${plural(w.c[w.k], 'registro', 'registros')} de ${w.total} en 4 semanas: es tu rama menos trabajada.` : `${STATS[w.k][1]} (${S.stats[w.k]}) es tu atributo más bajo.` });
+  if (w.by === 'activity' || CORE_STATS.map((k) => S.stats[k]).some((v) => v - S.stats[w.k] >= 8)) c.push({ kind: 'weak', stat: w.k, target: 2, score: 6, why: w.by === 'activity' ? `${STATS[w.k][1]} recibió ${plural(w.c[w.k], 'registro', 'registros')} de ${w.total} en 4 semanas: es tu rama menos trabajada.` : `${STATS[w.k][1]} (${S.stats[w.k]}) es tu atributo más bajo.` });
   if (S.aka && S.aka.darshan) { const t = clamp(Math.round((avgStudy * 1.15) / 10) * 10, 60, 600); c.push({ kind: 'study', target: t, score: avgStudy ? 3 : 5, why: avgStudy ? `Promedio: ${Math.round(avgStudy)} min por semana. Meta: +15%.` : 'No registraste estudio en las últimas 4 semanas.' }); }
   c.push({ kind: 'journal', target: clamp(Math.round(avgJour) + 1, 2, 7), score: 4 - avgJour, why: `Promedio: ${avgJour.toFixed(1).replace('.', ',')} entradas por semana.` });
   if (!Object.values(S.tests || {}).some((l) => l.some((r) => pastDays(14).includes(r.date)))) c.push({ kind: 'test', target: 1, score: 3, why: 'No registraste pruebas de fuerza en 2 semanas: medir tu progreso real alimenta el rango por evaluación.' });
@@ -275,19 +275,26 @@ function checkGoals() {
   }
 }
 
-function viewAnalysis() {
+// Quests → Weekly
+function viewGoals() {
   if (!S.awakened || !S.profile) return '';
   ensureWeekGoals();
-  const wk = S.ai.week, list = shownInsights();
-  const goals = wk.goals.map((g) => {
+  const wk = S.ai.week;
+  return `<div class="win" id="goals"><div class="win-title">Metas de la Semana</div>
+    ${wk.goals.map((g) => {
     const p = Math.min(goalProgress(g), g.target);
     return `<div class="ai-goal ${g.done ? 'done' : ''}"><div class="row"><span>${g.done ? '✔' : '◻'} ${GOAL_KINDS[g.kind].label(g.target, g)}</span><b>${p} / ${g.target}</b></div>
       ${g.done ? '' : bar('', p, g.target)}<div class="muted" style="font-size:13px">Por qué: ${g.why}</div></div>`;
-  }).join('');
-  return fold('ai', `${wk.goals.filter((g) => g.done).length}/3 metas · ${list.length} observaciones`, `<div class="win ai-win" id="ai"><div class="win-title">Análisis del Sistema</div>
-    <div class="label">Metas de esta semana</div>${goals}
-    <p class="muted" style="font-size:12px;margin:4px 0 10px">Cada meta: ${100 * (fxOn('goalsX2') ? 2 : 1)} XP, daño al jefe y maestría. Las 3: Caja Aleatoria. Se calculan el lunes con tus últimas 4 semanas.</p>
-    <div class="label">Observaciones</div>
+  }).join('')}
+    <p class="muted" style="font-size:12px;margin:4px 0 0">Cada meta: ${100 * (fxOn('goalsX2') ? 2 : 1)} XP, daño al jefe y maestría. Las 3: Caja Aleatoria. Se calculan el lunes con tus últimas 4 semanas.</p>
+  </div>`;
+}
+
+// System: what the records say.
+function viewAnalysis() {
+  if (!S.awakened || !S.profile) return '';
+  const list = shownInsights();
+  return fold('ai', plural(list.length, 'observación', 'observaciones'), `<div class="win ai-win" id="ai"><div class="win-title">Análisis del Sistema</div>
     ${list.map((x) => `<div class="ai-note"><div>${x.text}</div><div class="muted" style="font-size:13px">${x.why}</div>
       ${x.act ? `<button class="btn small" ${x.act.adjust ? `data-aiadj="${x.act.adjust}"` : `data-go="${x.act.go}"`} ${x.act.adjust && S.ai.adjusted === today() ? 'disabled' : ''}>${x.act.label}</button>` : ''}</div>`).join('') || '<p class="muted">Sin observaciones por ahora.</p>'}
   </div>`);
@@ -302,70 +309,70 @@ function engineCandidates() {
   const add = (o) => c.push(Object.assign({ mins: 5, prio: 20, stat: null, heavy: false, recovery: false }, o));
   const fat = S.fatigue;
   const ti = (new Date().getDay() + 6) % 7;
-  if (S.penalty && !S.penalty.taskDone) add({ id: 'penalty', src: 'Castigo', title: esc(S.penaltyTask), mins: 15, prio: 120, must: true, go: 'quests|dailyq|', why: 'Sin el ejercicio de castigo no salís de la Zona de Castigo.' });
+  if (S.penalty && !S.penalty.taskDone) add({ id: 'penalty', src: 'Castigo', title: esc(S.penaltyTask), mins: 15, prio: 120, must: true, go: 'quests|dailyq|daily', why: 'Sin el ejercicio de castigo no salís de la Zona de Castigo.' });
   if (!S.daily.claimed && !pausedOn(today())) {
     const p = S.daily.progress;
     const reps = ['pushups', 'situps', 'squats'].reduce((a, k) => a + Math.max(0, tgt(k) - p[k]), 0), km = Math.max(0, tgt('run') - p.run);
     const left = Math.round(reps * 3 / 60 + km * 6);
-    add({ id: 'daily', src: TT('Misión diaria', 'Entrenamiento'), title: dailyComplete() ? 'Reclamar la recompensa de la diaria' : `Misión diaria: faltan ${reps} repeticiones${km ? ` y ${km} km` : ''}`, mins: dailyComplete() ? 1 : Math.max(5, left), prio: 100, must: true, heavy: true, go: 'quests|dailyq|', why: `Si no la completás antes de medianoche hay castigo y se corta tu racha de ${S.streak}.` });
+    add({ id: 'daily', src: TT('Misión diaria', 'Entrenamiento'), title: dailyComplete() ? 'Reclamar la recompensa de la diaria' : `Misión diaria: faltan ${reps} repeticiones${km ? ` y ${km} km` : ''}`, mins: dailyComplete() ? 1 : Math.max(5, left), prio: 100, must: true, heavy: true, go: 'quests|dailyq|daily', why: `Si no la completás antes de medianoche hay castigo y se corta tu racha de ${S.streak}.` });
   }
-  if (S.gm.trial && S.gm.trial.date === today()) add({ id: 'gmtrial', src: TT('Protocolo S', 'Gran Maestro'), title: 'Terminar la prueba de hoy', mins: 40, prio: 95, must: true, heavy: true, go: 'routines||train', why: 'Vence a medianoche.' });
-  if (S.tree.trial && S.tree.trial.date === today()) add({ id: 'ttrial', src: 'Árbol', title: `Terminar ${TREE_TRIALS[NODE[S.tree.trial.id].trial][0]}`, mins: 40, prio: 94, must: true, go: `status|tree|${NODE[S.tree.trial.id].stat}`, why: `Despierta [${nodeName(NODE[S.tree.trial.id])}]. Vence a medianoche.` });
+  if (S.gm.trial && S.gm.trial.date === today()) add({ id: 'gmtrial', src: TT('Protocolo S', 'Gran Maestro'), title: 'Terminar la prueba de hoy', mins: 40, prio: 95, must: true, heavy: true, go: 'quests|gm|awakening', why: 'Vence a medianoche.' });
+  if (S.tree.trial && S.tree.trial.date === today()) add({ id: 'ttrial', src: 'Árbol', title: `Terminar ${TREE_TRIALS[NODE[S.tree.trial.id].trial][0]}`, mins: 40, prio: 94, must: true, go: 'quests|ttrials|awakening', why: `Despierta [${nodeName(NODE[S.tree.trial.id])}]. Vence a medianoche.` });
   const ev = S.event;
-  if (ev && ev.type === 'emergency' && ev.date === today() && !ev.done && ev.until > Date.now()) add({ id: 'emergency', src: 'Emergencia', title: ev.task, mins: 8, prio: 90, stat: 'agi', heavy: true, go: 'quests||', why: `Vence en ${Math.ceil((ev.until - Date.now()) / 6e4)} min.` });
+  if (ev && ev.type === 'emergency' && ev.date === today() && !ev.done && ev.until > Date.now()) add({ id: 'emergency', src: 'Emergencia', title: ev.task, mins: 8, prio: 90, stat: 'agi', heavy: true, go: 'quests|emergency|special', why: `Vence en ${Math.ceil((ev.until - Date.now()) / 6e4)} min.` });
   const od = openDomain();
-  if (od) add({ id: 'domain', src: 'Mazmorra', title: `Terminar ${od.name}`, mins: 20, prio: 62, stat: DOMAIN_TYPES[od.type || 'gate'].stat, heavy: !DOMAIN_TYPES[od.type || 'gate'].recovery, recovery: !!DOMAIN_TYPES[od.type || 'gate'].recovery, go: 'quests|domain|', why: od.deadline ? 'Tiene tiempo límite.' : 'Ya gastaste las llaves: queda abierta hasta que la termines.' });
+  if (od) add({ id: 'domain', src: 'Mazmorra', title: `Terminar ${od.name}`, mins: 20, prio: 62, stat: DOMAIN_TYPES[od.type || 'gate'].stat, heavy: !DOMAIN_TYPES[od.type || 'gate'].recovery, recovery: !!DOMAIN_TYPES[od.type || 'gate'].recovery, go: 'quests|domain|special', why: od.deadline ? 'Tiene tiempo límite.' : 'Ya gastaste las llaves: queda abierta hasta que la termines.' });
   const b = S.boss;
   if (b && !b.defeated) {
     const end = new Date(b.week + 'T00:00'); end.setDate(end.getDate() + 7);
     const days = Math.ceil((end - Date.now()) / 864e5);
-    if (days <= 3) add({ id: 'boss', src: 'Jefe semanal', title: `Al jefe le quedan ${b.hp} HP`, mins: 0, prio: 40 + (3 - days) * 10, info: true, go: 'quests|boss|', why: `Quedan ${plural(days, 'día', 'días')}. Diaria ${BOSS_DMG.daily}, rutina ${BOSS_DMG.routine}, mazmorra ${BOSS_DMG.dungeon} de daño.` });
+    if (days <= 3) add({ id: 'boss', src: 'Jefe semanal', title: `Al jefe le quedan ${b.hp} HP`, mins: 0, prio: 40 + (3 - days) * 10, info: true, go: 'quests|boss|weekly', why: `Quedan ${plural(days, 'día', 'días')}. Diaria ${BOSS_DMG.daily}, rutina ${BOSS_DMG.routine}, mazmorra ${BOSS_DMG.dungeon} de daño.` });
   }
   const plan = S.profile ? weekPlan() : [];
   const rid = plan[ti];
   if (rid && !routineDone(rid)) {
     const swap = fat >= 70 && !isRestRoutine(rid);
     const id = swap ? RSET().rest : rid, R = buildRoutine(id);
-    add({ id: 'routine', src: 'Rutina', title: `${R.name} (~${R.mins} min)`, mins: R.mins, prio: swap ? 70 : 65, stat: R.stat, heavy: !isRestRoutine(id), recovery: isRestRoutine(id), go: 'routines|rec|train', why: swap ? `Tu fatiga está en ${Math.round(fat)}: cambié «${ALL_ROUTINES()[rid].name}» por recuperación.` : `Es la de hoy en tu plan semanal (${GOALS[S.profile.answers.goal]}).` });
-  } else if (!rid && fat >= 60) add({ id: 'restday', src: 'Rutina', title: ALL_ROUTINES()[RSET().rest].name, mins: 10, prio: 45, recovery: true, stat: 'per', go: 'routines|rec|train', why: `Día libre y fatiga en ${Math.round(fat)}.` });
+    add({ id: 'routine', src: 'Rutina', title: `${R.name} (~${R.mins} min)`, mins: R.mins, prio: swap ? 70 : 65, stat: R.stat, heavy: !isRestRoutine(id), recovery: isRestRoutine(id), go: 'quests|training|daily', why: swap ? `Tu fatiga está en ${Math.round(fat)}: cambié «${ALL_ROUTINES()[rid].name}» por recuperación.` : `Es la de hoy en tu plan semanal (${GOALS[S.profile.answers.goal]}).` });
+  } else if (!rid && fat >= 60) add({ id: 'restday', src: 'Rutina', title: ALL_ROUTINES()[RSET().rest].name, mins: 10, prio: 45, recovery: true, stat: 'per', go: 'quests|training|daily', why: `Día libre y fatiga en ${Math.round(fat)}.` });
   const cdone = S.comm && S.comm.date === today() ? S.comm.done.length : 0;
-  if (cdone < 4) add({ id: 'comm', src: TT('Misiones menores', 'Encargos'), title: `${4 - cdone} ${TT('misiones menores', 'encargos')} pendientes`, mins: (4 - cdone) * 4, prio: 28, stat: 'vit', go: 'quests|comms|', why: 'Hábitos cortos: 15 XP cada uno y oro al completar los 4.' });
+  if (cdone < 4) add({ id: 'comm', src: TT('Misiones menores', 'Encargos'), title: `${4 - cdone} ${TT('misiones menores', 'encargos')} pendientes`, mins: (4 - cdone) * 4, prio: 28, stat: 'vit', go: 'quests|comms|daily', why: 'Hábitos cortos: 15 XP cada uno y oro al completar los 4.' });
   const w = S.wreq;
   if (w && !w.done && wreqList()[w.idx]) {
     const end = new Date(w.week + 'T00:00'); end.setDate(end.getDate() + 7);
     const days = Math.ceil((end - Date.now()) / 864e5);
-    add({ id: 'wreq', src: 'Petición', title: wreqList()[w.idx][3], mins: 30, prio: days <= 2 ? 58 : 22, stat: 'per', go: 'quests|wreq|', why: `De ${wreqList()[w.idx][0]}. Quedan ${plural(days, 'día', 'días')}.` });
+    add({ id: 'wreq', src: 'Petición', title: wreqList()[w.idx][3], mins: 30, prio: days <= 2 ? 58 : 22, stat: 'per', go: 'quests|wreq|weekly', why: `De ${wreqList()[w.idx][0]}. Quedan ${plural(days, 'día', 'días')}.` });
   }
   const a = S.aka;
   if (a && a.darshan) {
-    if (a.goal && studiedToday() < a.goal) add({ id: 'study', src: 'Estudio', title: `Estudiar ${a.goal - studiedToday()} min más`, mins: a.goal - studiedToday(), prio: 42, stat: 'int', go: 'routines||study', why: `Tu meta diaria es ${a.goal} min.` });
+    if (a.goal && studiedToday() < a.goal) add({ id: 'study', src: 'Estudio', title: `Estudiar ${a.goal - studiedToday()} min más`, mins: a.goal - studiedToday(), prio: 42, stat: 'int', go: 'quests|study|daily', why: `Tu meta diaria es ${a.goal} min.` });
     const dow = new Date().getDay();
-    if (a.sem && !a.sem.done && (dow === 0 || dow >= 5)) add({ id: 'seminar', src: 'Seminario', title: a.sem.task, mins: 40, prio: 50, stat: 'int', go: 'routines||study', why: 'El seminario semanal vence el domingo.' });
+    if (a.sem && !a.sem.done && (dow === 0 || dow >= 5)) add({ id: 'seminar', src: 'Seminario', title: a.sem.task, mins: 40, prio: 50, stat: 'int', go: 'quests|seminar|weekly', why: 'El seminario semanal vence el domingo.' });
     const t = a.thesis;
     const daysToEnd = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() - new Date().getDate();
-    if (t && !t.defended && t.month === monthKey() && daysToEnd <= 10) add({ id: 'thesis', src: TT('Informe', 'Tesis'), title: `${t.steps.filter((x) => !x.done).length} avances pendientes de «${esc(t.topic)}»`, mins: 30, prio: 55, stat: 'int', go: 'routines||study', why: `Quedan ${plural(daysToEnd, 'día', 'días')} para fin de mes.` });
+    if (t && !t.defended && t.month === monthKey() && daysToEnd <= 10) add({ id: 'thesis', src: TT('Informe', 'Tesis'), title: `${t.steps.filter((x) => !x.done).length} avances pendientes de «${esc(t.topic)}»`, mins: 30, prio: 55, stat: 'int', go: 'quests|thesis|special', why: `Quedan ${plural(daysToEnd, 'día', 'días')} para fin de mes.` });
   }
   const ws = weakStat().k;
-  S.side.filter((q) => q.done !== today()).forEach((q) => add({ id: 'side' + q.id, src: 'Secundaria', title: esc(q.name), mins: 15, prio: 18 + (q.stat === ws ? 14 : 0), stat: q.stat, go: 'quests|sideq|', why: q.stat === ws ? `${STATS[q.stat][1]} es tu rama menos trabajada.` : `+${q.xp} XP.` }));
+  S.side.filter((q) => q.done !== today()).forEach((q) => add({ id: 'side' + q.id, src: 'Secundaria', title: esc(q.name), mins: 15, prio: 18 + (q.stat === ws ? 14 : 0), stat: q.stat, go: 'quests|sideq|side', why: q.stat === ws ? `${STATS[q.stat][1]} es tu rama menos trabajada.` : `+${q.xp} XP.` }));
   if (S.ai.week) S.ai.week.goals.filter((g) => !g.done).forEach((g) => {
     const p = goalProgress(g), dleft = 7 - ((new Date().getDay() + 6) % 7);
-    if ((g.target - p) / dleft >= 0.7) add({ id: 'goal' + g.kind, src: 'Meta semanal', title: `${GOAL_KINDS[g.kind].label(g.target, g)} (${p}/${g.target})`, mins: 0, prio: 35, info: true, stat: g.stat || GOAL_KINDS[g.kind].stat, go: 'status|ai|', why: `Vas atrasado: faltan ${g.target - p} en ${plural(dleft, 'día', 'días')}.` });
+    if ((g.target - p) / dleft >= 0.7) add({ id: 'goal' + g.kind, src: 'Meta semanal', title: `${GOAL_KINDS[g.kind].label(g.target, g)} (${p}/${g.target})`, mins: 0, prio: 35, info: true, stat: g.stat || GOAL_KINDS[g.kind].stat, go: 'quests|goals|weekly', why: `Vas atrasado: faltan ${g.target - p} en ${plural(dleft, 'día', 'días')}.` });
   });
   const near = TREE.filter((n) => !hasNode(n.id) && nodeVisible(n) && statOk(n) && preOk(n) && !exclTaken(n) && !awakened(n))
     .map((n) => { const ps = awParts(n); return [n, ps.reduce((m, [, h, nd]) => Math.min(m, h / nd), 1)]; })
     .filter(([, r]) => r >= 0.75 && r < 1).sort((x, y) => y[1] - x[1])[0];
-  if (near) add({ id: 'awaken', src: 'Árbol', title: `Despertar [${nodeName(near[0])}]: ${Math.round(near[1] * 100)}%`, mins: 0, prio: 30, info: true, stat: near[0].stat, go: `status|tree|${near[0].stat || 'syn'}`, why: awParts(near[0]).filter(([, h, nd]) => h < nd).map(([l, h, nd]) => `${l}: ${Math.floor(h)}/${nd}`).join(' · ') });
+  if (near) add({ id: 'awaken', src: 'Árbol', title: `Despertar [${nodeName(near[0])}]: ${Math.round(near[1] * 100)}%`, mins: 0, prio: 30, info: true, stat: near[0].stat, go: `skills|tree|${near[0].stat || 'syn'}`, why: awParts(near[0]).filter(([, h, nd]) => h < nd).map(([l, h, nd]) => `${l}: ${Math.floor(h)}/${nd}`).join(' · ') });
   if (!od && keys() >= 3 && clearsToday() < clearLimit() && !S.penalty) {
     const type = fat >= 60 ? 'sanctum' : ws === 'int' && !domBlocked('archive') ? 'archive' : ws === 'per' && !domBlocked('watch') ? 'watch' : ws === 'agi' && !domBlocked('hunt') ? 'hunt' : 'gate';
-    if (!domBlocked(type)) add({ id: 'portal', src: 'Mazmorra', title: `${domName(type)} (${domCost(type)} llave${domCost(type) > 1 ? 's' : ''})`, mins: type === 'archive' ? 50 : 20, prio: 24, stat: DOMAIN_TYPES[type].stat, heavy: !DOMAIN_TYPES[type].recovery && !DOMAIN_TYPES[type].mental, recovery: !!DOMAIN_TYPES[type].recovery, go: 'quests|portal|', why: `Tenés ${keys()} llaves.${fat >= 60 ? ' Elegí una de recuperación por tu fatiga.' : ` Elegida por ${STATS[DOMAIN_TYPES[type].stat][1]}.`}` });
+    if (!domBlocked(type)) add({ id: 'portal', src: 'Mazmorra', title: `${domName(type)} (${domCost(type)} llave${domCost(type) > 1 ? 's' : ''})`, mins: type === 'archive' ? 50 : 20, prio: 24, stat: DOMAIN_TYPES[type].stat, heavy: !DOMAIN_TYPES[type].recovery && !DOMAIN_TYPES[type].mental, recovery: !!DOMAIN_TYPES[type].recovery, go: 'quests|portal|special', why: `Tenés ${keys()} llaves.${fat >= 60 ? ' Elegí una de recuperación por tu fatiga.' : ` Elegida por ${STATS[DOMAIN_TYPES[type].stat][1]}.`}` });
   }
-  if (raidOn() && S.raid.phases[raidDay()] && !S.raid.phases[raidDay()].done) add({ id: 'raid', src: 'Incursión', title: `Fase ${raidDay() + 1}: ${RAID_PHASES[raidDay()][1]}`, mins: 35, prio: 92, must: true, heavy: true, go: 'quests|raid|', why: 'Si hoy no la completás, la incursión fracasa.' });
+  if (raidOn() && S.raid.phases[raidDay()] && !S.raid.phases[raidDay()].done) add({ id: 'raid', src: 'Incursión', title: `Fase ${raidDay() + 1}: ${RAID_PHASES[raidDay()][1]}`, mins: 35, prio: 92, must: true, heavy: true, go: 'quests|raid|special', why: 'Si hoy no la completás, la incursión fracasa.' });
   const bd = backupDays();
-  if (bd == null ? loggedDays(28) >= 14 : bd > 14) add({ id: 'backup', src: 'Datos', title: 'Guardar una copia de la partida', mins: 1, prio: 26, go: 'more|backup|', why: bd == null ? 'Nunca guardaste una copia fuera del teléfono.' : `La última copia externa es de hace ${bd} días.` });
+  if (bd == null ? loggedDays(28) >= 14 : bd > 14) add({ id: 'backup', src: 'Datos', title: 'Guardar una copia de la partida', mins: 1, prio: 26, go: 'system|backup|', why: bd == null ? 'Nunca guardaste una copia fuera del teléfono.' : `La última copia externa es de hace ${bd} días.` });
   const mdt = monarchDamage(), mleft = monarchMax() - mdt.total, mdays = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() - new Date().getDate();
-  if (mleft > 0 && mdays <= 5 && !(S.monarch && S.monarch.defeated)) add({ id: 'monarch', src: 'Monarca', title: `Al Monarca del mes le quedan ${mleft.toLocaleString('es')} HP`, mins: 0, prio: 38, info: true, go: 'quests|monarch|', why: `Quedan ${plural(mdays + 1, 'día', 'días')} del mes. Diaria 100, rutina 60, km 15.` });
-  if (!(S.journal && S.journal[today()] && S.journal[today()].text)) add({ id: 'journal', src: 'Diario', title: 'Escribir la entrada de hoy', mins: 5, prio: 16 + (ws === 'int' ? 12 : 0), stat: 'int', go: 'status||', why: '+15 XP; cada 10 entradas suben INT.' });
-  if (fxOn('eliteQuest') && !S.daily.secret) add({ id: 'elite', src: 'Élite', title: 'Superar los límites: el doble de la misión diaria', mins: 45, prio: 34, heavy: true, stat: 'str', go: 'quests|dailyq|', why: 'Misión de élite habilitada por tu título.' });
+  if (mleft > 0 && mdays <= 5 && !(S.monarch && S.monarch.defeated)) add({ id: 'monarch', src: 'Monarca', title: `Al Monarca del mes le quedan ${mleft.toLocaleString('es')} HP`, mins: 0, prio: 38, info: true, go: 'quests|monarch|special', why: `Quedan ${plural(mdays + 1, 'día', 'días')} del mes. Diaria 100, rutina 60, km 15.` });
+  if (!(S.journal && S.journal[today()] && S.journal[today()].text)) add({ id: 'journal', src: 'Diario', title: 'Escribir la entrada de hoy', mins: 5, prio: 16 + (ws === 'int' ? 12 : 0), stat: 'int', go: 'status|calendar|', why: '+15 XP; cada 10 entradas suben INT.' });
+  if (fxOn('eliteQuest') && !S.daily.secret) add({ id: 'elite', src: 'Élite', title: 'Superar los límites: el doble de la misión diaria', mins: 45, prio: 34, heavy: true, stat: 'str', go: 'quests|dailyq|daily', why: 'Misión de élite habilitada por tu título.' });
   return c;
 }
 
@@ -437,16 +444,17 @@ function viewEngine() {
   </div>`;
 }
 
-// data-go="tab|elementId|subtab-or-stat"
+// data-go="tab|elementId|quest group or tree branch". Opens the folded window it points to.
 function goTo(spec) {
   const [t, id, extra] = spec.split('|');
   if (t) tab = t;
-  if (t === 'routines' && extra) routTab = extra;
-  if (t === 'status' && id === 'tree' && extra) { treeStat = extra; treeSel = null; }
-  S.folds = S.folds || {};
-  if (id && ['tree', 'ai', 'portal', 'rec', 'tests'].includes(id)) S.folds[id] = true;
+  if (t === 'quests') questTab = QUEST_TABS[extra] ? extra : 'daily';
+  if (t === 'skills' && id === 'tree' && extra) { treeStat = extra; treeSel = null; }
   render();
-  setTimeout(() => { const el = id && document.getElementById(id) || (id && document.querySelector(`[data-fold="${id}"]`)); if (el) el.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0); }, 30);
+  const find = () => (id ? document.getElementById(id) || document.querySelector(`#app [data-fold="${id}"]`) : null);
+  const el = find();
+  if (el && el.dataset.fold && !el.open) { S.folds = S.folds || {}; S.folds[el.dataset.fold] = true; el.open = true; }
+  setTimeout(() => { const e = find(); if (e) e.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0); }, 30);
 }
 
 document.addEventListener('click', (ev) => {

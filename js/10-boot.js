@@ -11,6 +11,7 @@ checkDeloadNotice();
 gmCheckTrial();
 akaChecks();
 try { ensureWeekGoals(); checkNewTitles(); checkRaid(); takeSnapshot(); importFromUrl(); } catch (e) { console.warn(e); }
+announceUpgrade();
 render();
 setInterval(() => {
   if (rollover()) { rollEvent(); ensureBoss(); checkDeloadNotice(); gmCheckTrial(); akaChecks(); try { ensureWeekGoals(); checkTreeTrial(); checkRaid(); takeSnapshot(); } catch (e) { console.warn(e); } render(); }

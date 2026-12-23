@@ -90,8 +90,8 @@ const TREE = [
     fx: { restRoutine: 0.5, fatDecay: 0.1 }, mx: ['recovery'],
     aw: () => [['Rutinas de recuperación', restRoutines(), 10]] },
   { id: 'vit3b', stat: 'vit', slot: 'b', kind: 'passive', real: true, cost: 2, req: 25, pre: ['vit2'], excl: 'vit3', name: ['Constancia de Hierro', 'Guardia Perpetua'],
-    desc: 'Rama de constancia. La misión diaria da +20% de puntos de temporada y +20% de daño al jefe.',
-    fx: { 'season:daily': 0.2, 'boss:daily': 0.2 }, mx: ['daily'],
+    desc: 'Rama de constancia. La misión diaria da +10% de XP y +20% de daño al jefe.',
+    fx: { 'xp:daily': 0.1, 'boss:daily': 0.2 }, mx: ['daily'],
     aw: () => [['Misiones diarias completadas', S.totalDaily, 50]] },
   { id: 'vitA', stat: 'vit', slot: 'act', kind: 'active', real: true, cost: 2, req: 22, pre: ['vit2'], name: ['Segundo Aire', 'Bendición de la Catedral'],
     desc: 'Activa · 30 MP · cada 3 días. Recuperás el 50% del HP y bajás 40 de fatiga en el momento.',
@@ -116,8 +116,8 @@ const TREE = [
     fx: { emergencyHours: 0.5, 'xp:emergency': 0.25 }, mx: ['routine:agi', 'emergency'],
     aw: () => [['Rutinas de AGI completadas', routinesOf('agi'), 5]] },
   { id: 'agi3a', stat: 'agi', slot: 'a', kind: 'passive', real: true, cost: 2, req: 25, pre: ['agi2'], excl: 'agi3', name: ['Velocista', 'Ráfaga de Amber'],
-    desc: 'Rama de velocidad. Las mazmorras hacen +30% de daño al jefe y dan +30% de puntos de temporada.',
-    fx: { 'boss:dungeon': 0.3, 'season:dungeon': 0.3 }, mx: ['dungeon', 'test:agi'],
+    desc: 'Rama de velocidad. Las mazmorras hacen +30% de daño al jefe y dan +15% de XP.',
+    fx: { 'boss:dungeon': 0.3, 'xp:dungeon': 0.15 }, mx: ['dungeon', 'test:agi'],
     aw: () => [['1 km en menos de 6:00', testBest('run') != null && testBest('run') <= 360 ? 1 : 0, 1]] },
   { id: 'agi3b', stat: 'agi', slot: 'b', kind: 'passive', real: true, cost: 2, req: 25, pre: ['agi2'], excl: 'agi3', name: ['Fondista', 'Aliento del Peregrino'],
     desc: 'Rama de resistencia. La AGI real sube con un 15% menos de kilómetros y el entrenamiento sube un 10% menos de fatiga.',
@@ -138,7 +138,7 @@ const TREE = [
 
   // ---------- INT ----------
   { id: 'int1', stat: 'int', slot: 't1', kind: 'passive', real: true, cost: 1, req: 12, name: ['Hábito de Estudio', 'Pluma de la Biblioteca'],
-    desc: 'El estudio da +15% de XP y +10% de créditos.',
+    desc: 'El estudio da +15% de XP y +10% de oro.',
     fx: { 'xp:study': 0.15, credits: 0.1 }, mx: ['study', 'journal'],
     aw: () => [['Horas de estudio o entradas de diario ÷ 2', Math.max(studyH(), journalCount() / 2), 5]] },
   { id: 'int2', stat: 'int', slot: 't2', kind: 'passive', real: true, cost: 2, req: 18, pre: ['int1'], name: ['Memoria de Trabajo', 'Archivo de la Memoria'],
@@ -150,7 +150,7 @@ const TREE = [
     fx: { engineSlots: 1, aiDepth: 2 }, mx: ['study', 'goal'],
     aw: () => [['Metas semanales cumplidas', S.ai.done || 0, 2]] },
   { id: 'int3b', stat: 'int', slot: 'b', kind: 'passive', real: true, cost: 2, req: 25, pre: ['int2'], excl: 'int3', name: ['Pensamiento Crítico', 'Método del Alquimista'],
-    desc: 'Rama académica. El estudio da +25% de créditos y +15% de XP.',
+    desc: 'Rama académica. El estudio da +25% de oro y +15% de XP.',
     fx: { credits: 0.25, 'xp:study': 0.15 }, mx: ['study'],
     aw: () => [['Seminarios completados', S.aka ? S.aka.semDone || 0 : 0, 3]] },
   { id: 'intA', stat: 'int', slot: 'act', kind: 'active', real: true, cost: 2, req: 22, pre: ['int2'], name: ['Replanificar', 'Consejo de la Orden'],
@@ -214,8 +214,8 @@ const TREE = [
     fx: { 'boss:study': 0.5, crossMastery: 1 }, mx: ['study', 'routine:str'],
     aw: () => [['Rutinas completadas', S.routineLog.length, 30], ['Horas de estudio', studyH(), 10]] },
   { id: 'syn_monarch', syn: ['str', 'vit', 'agi', 'int', 'per'], synReq: 40, secret: true, kind: 'ultimate', real: false, cost: 4, name: ['Voluntad del Monarca', 'Voluntad del Arconte'],
-    desc: 'Sinergia total. +1 ranura de habilidad equipable y +10% de puntos de temporada en todo.',
-    fx: { slots: 1, 'season:all': 0.1 }, mx: ['daily', 'boss'],
+    desc: 'Sinergia total. +1 ranura de habilidad equipable y +5% de toda la XP.',
+    fx: { slots: 1, 'xp:all': 0.05 }, mx: ['daily', 'boss'],
     aw: () => [['Ramas con su definitiva desbloqueada', ['strU', 'vitU', 'agiU', 'intU', 'perU'].filter((x) => S.tree.nodes[x]).length, 2]] },
 ];
 // Tier 5 · Transcendence: attribute 75, the branch ultimate and mastery IV in it and in tier 4.
@@ -294,8 +294,8 @@ const TITLE_FX = {
   tactician: { engineSlots: 1 },
   keymaster: { domainClears: 1 },
   balanced: { 'mastery:all': 0.5 },
-  seasonvet: { 'season:all': 0.1 },
-  seasonlegend: { 'season:all': 0.15, eliteQuest: 1 },
+  seasonvet: { 'xp:all': 0.05 },
+  seasonlegend: { 'xp:all': 0.075, eliteQuest: 1 },
   shadowlord: { bossShadow: 1 },
   mentor: { wreqRerolls: 1 },
   scholar: { 'mastery:int': 0.5, credits: 0.2 },
@@ -370,7 +370,7 @@ function checkTree() {
     if (awakened(n) || hasNode(n.id) || !nodeVisible(n) || exclTaken(n)) continue;
     if (countersOk(n) && trialWon(n)) { S.tree.aw[n.id] = today(); if (preOk(n) && statOk(n)) fresh.push(nodeName(n)); }
   }
-  if (fresh.length) notify(TT('Árbol de Habilidades', 'Talentos'), `Condición de despertar cumplida:\n<b>${fresh.slice(0, 6).map((x) => `[${x}]`).join('\n')}</b>${fresh.length > 6 ? `\n…y ${fresh.length - 6} más` : ''}\n\nDesbloqueala en el árbol (Estado) con puntos de talento.`);
+  if (fresh.length) notify(TT('Árbol de Habilidades', 'Talentos'), `Condición de despertar cumplida:\n<b>${fresh.slice(0, 6).map((x) => `[${x}]`).join('\n')}</b>${fresh.length > 6 ? `\n…y ${fresh.length - 6} más` : ''}\n\nDesbloqueala en Skills con puntos de talento.`);
   checkTreeTrial();
 }
 
@@ -481,11 +481,12 @@ function adaptSteps(list) {
   });
 }
 
+const trialCooling = (id) => !!S.tree.trialFail[id] && Date.now() - new Date(S.tree.trialFail[id] + 'T12:00') < 2 * 864e5;
+
 function startTreeTrial(id) {
   const n = NODE[id];
   if (!n || !n.trial || S.tree.trial || trialWon(n) || !countersOk(n) || !preOk(n) || !statOk(n)) return;
-  const fail = S.tree.trialFail[id];
-  if (fail && Date.now() - new Date(fail + 'T12:00') < 2 * 864e5) return;
+  if (trialCooling(id)) return;
   const [title, steps] = TREE_TRIALS[n.trial];
   S.tree.trial = { id, date: today(), steps: adaptSteps(steps) };
   notify(title, `Condición de despertar de <b>[${nodeName(n)}]</b>.\n\nCompletá todo <b>hoy</b>; podés hacerlo en partes.`);
@@ -565,7 +566,7 @@ function treeDetail(id) {
   if (n.excl) reqs.push(['Rama alternativa: elegir esta bloquea la otra', !exclTaken(n)]);
   const parts = awParts(n);
   const tr = S.tree.trial && S.tree.trial.id === id ? S.tree.trial : null;
-  const fail = S.tree.trialFail[id], cool = fail && Date.now() - new Date(fail + 'T12:00') < 2 * 864e5;
+  const cool = trialCooling(id);
   const act = n.kind === 'active' || n.act;
   const blocked = act ? activeBlocked(n) : '';
   return `<div class="tdetail st-${st}">
@@ -578,9 +579,7 @@ function treeDetail(id) {
     <div class="label" style="margin-top:6px">Condición de despertar</div>
     ${parts.map(([l, have, need]) => `<div class="row" style="font-size:14px"><span>${have >= need ? '✔' : '◻'} ${l}</span><b>${Math.min(Math.round(have * 10) / 10, need).toLocaleString('es')} / ${need.toLocaleString('es')}</b></div>${have >= need ? '' : bar('', have, need)}`).join('')}
     ${n.trial ? `<div style="font-size:14px">${trialWon(n) ? '✔' : '◻'} ${TREE_TRIALS[n.trial][0]} (desafío de un día)</div>` : ''}
-    ${tr ? `<div class="ttrial">${tr.steps.map((s, i) => `<div class="goal ${s.done ? 'done' : ''}"><span class="name">${s.unit === 'sec' ? `${s.name}: ${fmtMin(s.v)}` : s.unit === 'task' ? s.name : `${s.v} × ${s.name}`}</span>
-        ${s.done ? '<span class="check">✔</span>' : `${s.unit === 'sec' ? `<button class="btn small" data-rest="${s.v}" data-label="${esc(s.name)}">⏱</button>` : ''}<button class="btn small" data-ttstep="${i}">Hecho</button>`}</div>`).join('')}
-        <p class="center timer rest-view" style="min-height:1.2em"></p></div>` : ''}
+    ${tr ? '<button class="btn block" data-go="quests|ttrials|awakening">Prueba en curso: ir a Quests</button>' : ''}
     ${!tr && n.trial && !trialWon(n) && countersOk(n) && preOk(n) && statOk(n) && !hasNode(id)
       ? `<button class="btn block" data-ttrial="${id}" ${cool || S.tree.trial ? 'disabled' : ''}>${cool ? 'Podés reintentar en unos días' : S.tree.trial ? 'Ya tenés otra prueba en curso' : `Aceptar: ${TREE_TRIALS[n.trial][0]}`}</button>` : ''}
     ${hasNode(id) ? `<div class="label" style="margin-top:8px">Maestría ${mxLabel(id)}${mxLvl(id) === 5 ? ' · siguiente: Ascendida (efecto ×2,25)' : ''}${mxLvl(id) < MX_MAX ? ` · ${Math.floor(mxPts(id))} / ${MASTERY_STEPS[mxLvl(id)]}` : ' · Ascendida'}</div>
@@ -593,18 +592,19 @@ function treeDetail(id) {
 
 function viewTree() {
   const unlocked = Object.keys(S.tree.nodes).length;
-  const tabs = [...Object.keys(STATS), ...(S.spec ? ['spec'] : []), 'syn'];
+  const tabs = [...CORE_STATS, ...(S.spec ? ['spec'] : []), 'syn'];
   if (treeStat === 'spec' && !S.spec) treeStat = 'str';
   const sel = treeSel && NODE[treeSel] && (treeStat === 'syn' ? NODE[treeSel].syn : NODE[treeSel].stat === treeStat) ? treeSel : null;
   const actives = TREE.filter((n) => hasNode(n.id) && (n.kind === 'active' || n.act));
-  return fold('tree', `${unlocked} desbloqueadas · ${tpFree()} punto${tpFree() === 1 ? '' : 's'} libre${tpFree() === 1 ? '' : 's'}`, `<div class="win tree-win"><div class="win-title">${TT('Árbol de Habilidades', 'Talentos')}</div>
+  return `<div class="win tree-win" id="tree"><div class="win-title">${TT('Árbol de Habilidades', 'Talentos')}</div>
     <div class="row" style="font-size:14px"><span class="muted">Puntos de talento</span><b class="gold">${tpFree()} <span class="muted" style="font-weight:400">de ${tpEarned()}</span></b></div>
-    <details><summary class="muted" style="font-size:13px">¿Cómo se consiguen?</summary><p style="font-size:13px;margin:4px 0">1 cada 3 niveles · 1 cada 3 niveles de logros · 1 por estrella de la constelación · 1 cada 3 jefes semanales · hitos del pase de temporada y metas semanales con ${nodeName(NODE.intU)}.<br>No alcanzan para todo: elegí ramas. Cada habilidad también pide atributo y una condición de despertar.</p></details>
+    <div class="row" style="font-size:14px"><span class="muted">Habilidades desbloqueadas</span><b>${unlocked}</b></div>
+    <details><summary class="muted" style="font-size:13px">¿Cómo se consiguen?</summary><p style="font-size:13px;margin:4px 0">1 cada 3 niveles · 1 cada 3 niveles de logros · 1 por estrella de la constelación · 1 cada 3 jefes semanales · Monarcas, incursiones y metas semanales con ${nodeName(NODE.intU)}.<br>No alcanzan para todo: elegí ramas. Cada habilidad también pide atributo y una condición de despertar.</p></details>
     <div class="seg tseg">${tabs.map((k) => `<button data-tstat="${k}" class="${treeStat === k ? 'on' : ''}">${k === 'syn' ? '✧' : k === 'spec' ? SPECS[S.spec].ico : STATS[k][1]}</button>`).join('')}</div>
     ${treeStat === 'syn' ? treeSynList() : treeMap(treeStat)}
     ${treeDetail(sel)}
     ${actives.length ? `<hr><div class="label">Activas listas</div>${actives.map((n) => `<div class="row" style="padding:3px 0"><span>${esc(nodeName(n))}</span><button class="btn small" data-tact="${n.id}" ${activeBlocked(n) ? 'disabled' : ''}>${activeBlocked(n) || `${actMP(n)} MP`}</button></div>`).join('')}` : ''}
-  </div>`);
+  </div>`;
 }
 
 document.addEventListener('click', (ev) => {

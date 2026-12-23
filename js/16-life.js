@@ -21,7 +21,7 @@ function restoreSnapshot(k) {
   const s = JSON.parse(localStorage.getItem(k));
   if (!s || !s.data || !confirm(`¿Volver a la copia del ${shortDate(s.date)} (nivel ${s.level})? Lo hecho después se pierde.`)) return;
   exportData(); // a copy of the current state first, just in case
-  S = migrate(normalize(Object.assign(defaultState(), s.data)));
+  S = hydrate(s.data);
   loadFailed = false; ensureEquipped(); save(); render();
   notify('Notificación', `Partida restaurada a la copia del ${shortDate(s.date)}.\n\nAntes se descargó un respaldo del estado que tenías.`);
 }
@@ -96,12 +96,18 @@ function importFromUrl() {
   history.replaceState(null, '', location.pathname);
 }
 
+function lifeSummary() {
+  const L = (S.log || {})[today()] || {};
+  return L.sleep != null ? `${String(L.sleep).replace('.', ',')} h de sueño` : 'sueño sin registrar';
+}
+
 function viewLife() {
   const L = (S.log || {})[today()] || {};
   const week = daysBack(7).map((d) => (S.log || {})[d] || {}).filter((x) => x.sleep != null);
   const avg = week.length ? Math.round((week.reduce((a, x) => a + x.sleep, 0) / week.length) * 10) / 10 : null;
   const url = `${location.origin}${location.pathname}?sueno=7.5&pasos=9000`;
-  return fold('life', `${L.sleep != null ? `${L.sleep} h de sueño` : 'Sin registro hoy'}${avg != null ? ` · promedio ${String(avg).replace('.', ',')} h` : ''}`, `<div class="win"><div class="win-title">Descanso y Nutrición</div>
+  return `<div class="win"><div class="win-title">Descanso y Nutrición</div>
+    ${avg != null ? `<div class="row"><span>Sueño promedio (7 días)</span><b>${String(avg).replace('.', ',')} h</b></div>` : ''}
     <div class="grid2"><label>Horas de sueño<input id="lfSleep" type="text" inputmode="decimal" placeholder="7,5" value="${L.sleep ?? ''}"></label>
       <label>Pasos<input id="lfSteps" type="text" inputmode="numeric" placeholder="8000" value="${L.steps ?? ''}"></label></div>
     <div class="row" style="margin-top:8px"><label style="font-size:15px"><input type="checkbox" id="lfProtein" style="width:auto" ${L.protein ? 'checked' : ''}> Meta de proteína${S.profile && S.profile.plan && S.profile.plan.protein ? ` (${S.profile.plan.protein} g)` : ''}</label>
@@ -114,12 +120,12 @@ function viewLife() {
         <li>Agregá <i>Abrir URL</i> con: <code style="word-break:break-all">${esc(url)}</code>, reemplazando los números por las variables.</li>
         <li>Opcional: una automatización diaria (por ejemplo a las 21:00) que lo ejecute.</li>
       </ol><p class="muted" style="font-size:13px">También acepta <code>&amp;proteina=1</code> y <code>&amp;agua=1</code>. Los datos quedan solo en este teléfono.</p></details>
-  </div>`);
+  </div>`;
 }
 
 /* ---------- 3. Attribute chart (weekly snapshots) ---------- */
 
-const STAT_COLORS = { str: '#ff6b7a', vit: '#7be38a', agi: '#ffd36b', int: '#7d8cff', per: '#d29bff' };
+const STAT_COLORS = { str: '#ff6b7a', vit: '#7be38a', agi: '#ffd36b', int: '#7d8cff', per: '#d29bff', wil: '#9fd0dc' };
 function statsChart() {
   const h = S.statHist || [];
   if (h.length < 2) return `<p class="muted center" style="font-size:14px">El gráfico de atributos aparece con 2 semanas de registros (${h.length} de 2).</p>`;
@@ -130,8 +136,8 @@ function statsChart() {
   return `<div class="chart"><div class="legend">${Object.keys(STATS).map((k) => `<span><i style="background:${STAT_COLORS[k]}"></i>${STATS[k][1]}</span>`).join('')}</div>
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolución de atributos">
     ${[lo + pad, (lo + hi) / 2, hi - pad].map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 4}" y="${y(v) + 4}" text-anchor="end" class="axis">${Math.round(v)}</text>`).join('')}
-    ${Object.keys(STATS).map((k) => `<polyline points="${h.map((s, i) => `${x(i)},${y(s.stats[k])}`).join(' ')}" fill="none" stroke="${STAT_COLORS[k]}" stroke-width="2" stroke-linejoin="round"/>`).join('')}
-    ${h.map((s, i) => `<rect x="${x(i) - 8}" y="${T}" width="16" height="${H - T - B}" class="hit" data-tip="Semana del ${shortDate(s.w)}: ${Object.keys(STATS).map((k) => `${STATS[k][1]} ${s.stats[k]}`).join(' · ')}"/>`).join('')}
+    ${Object.keys(STATS).map((k) => `<polyline points="${h.map((s, i) => (s.stats[k] == null ? '' : `${x(i)},${y(s.stats[k])}`)).filter(Boolean).join(' ')}" fill="none" stroke="${STAT_COLORS[k]}" stroke-width="2" stroke-linejoin="round"/>`).join('')}
+    ${h.map((s, i) => `<rect x="${x(i) - 8}" y="${T}" width="16" height="${H - T - B}" class="hit" data-tip="Semana del ${shortDate(s.w)}: ${Object.keys(STATS).filter((k) => s.stats[k] != null).map((k) => `${STATS[k][1]} ${s.stats[k]}`).join(' · ')}"/>`).join('')}
     <text x="${L}" y="${H - 6}" class="axis">${shortDate(h[0].w)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end" class="axis">${shortDate(h[h.length - 1].w)}</text>
   </svg><div class="chart-tip muted">Tocá una semana para ver los valores</div></div>`;
 }
@@ -233,7 +239,7 @@ function checkStory() {
   if ((S.story[k] || 0) < got) {
     const first = S.story[k] == null;
     S.story[k] = got;
-    if (!first) { const [, t] = storyList()[got - 1]; notify(TT('Crónicas del Sistema', 'Crónicas de Mondstadt'), `Nuevo capítulo desbloqueado:\n<b>${t}</b>\n\nLeelo en Estado → Historia.`); }
+    if (!first) { const [, t] = storyList()[got - 1]; notify(TT('Crónicas del Sistema', 'Crónicas de Mondstadt'), `Nuevo capítulo desbloqueado:\n<b>${t}</b>\n\nLeelo en System → Historia.`); }
   }
 }
 

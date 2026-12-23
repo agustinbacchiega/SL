@@ -40,4 +40,6 @@ function legacySave(theme = 'sl') {
     realGains: { push: 6 }, boss: null,
   };
 }
-if (typeof module !== 'undefined') module.exports = { legacySave };
+// Saves written by the last v2 release, stored as they were (theme 'sl' or 'varka').
+const v2Save = (theme) => require('fs').readFileSync(`${__dirname}/save-v2-${theme}.json`, 'utf8');
+if (typeof module !== 'undefined') module.exports = { legacySave, v2Save };

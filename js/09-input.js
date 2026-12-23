@@ -21,7 +21,7 @@ document.addEventListener('click', (ev) => {
   if (!b) return;
   const d = b.dataset;
   if (d.tab) { tab = d.tab; render(); window.scrollTo(0, 0); return; }
-  if (d.stat && S.ap > 0) {
+  if (d.stat && d.stat !== 'wil' && S.ap > 0) {
     S.ap--; S.stats[d.stat]++;
     if (d.stat === 'vit') S.hp += 10;
     if (d.stat === 'int') S.mp += 10;
@@ -43,9 +43,8 @@ document.addEventListener('click', (ev) => {
   if (d.rest) { rest = { end: Date.now() + d.rest * 1000, label: d.label }; tickTimers(); return; }
   if (d.routine) return completeRoutine(d.routine);
   if (d.inv) { invTab = d.inv; render(); return; }
-  if (d.rtab) { routTab = d.rtab; render(); return; }
+  if (d.qtab) { questTab = d.qtab; render(); return; }
   if (d.darshan) return enroll(d.darshan);
-  if (d.cbuy) return buyWithCredits(d.cbuy);
   if (d.thstep) return thesisStep(Number(d.thstep));
   if (d.guide) return startGuide(d.guide);
   if (d.gmstep) return gmStepDone(Number(d.gmstep));
@@ -206,7 +205,7 @@ function importData() {
     try {
       const data = JSON.parse(await inp.files[0].text());
       if (!data || typeof data.level !== 'number') throw new Error();
-      S = migrate(normalize(Object.assign(defaultState(), data))); loadFailed = false; ensureEquipped(); save(); render();
+      S = hydrate(data); loadFailed = false; ensureEquipped(); save(); render();
       notify('Notificación', 'Datos importados correctamente.');
     } catch (e) { notify('Error', 'Archivo inválido.', { danger: true }); }
   };
@@ -250,7 +249,6 @@ let swipe = null;
 let suppressClickUntil = 0;
 
 const visibleTabs = () => [...document.querySelectorAll('#tabs button')].filter((b) => !b.hidden).map((b) => b.dataset.tab);
-const TAB_VIEWS = () => ({ status: viewStatus, quests: viewQuests, routines: viewRoutines, inventory: viewInventoryTab, more: viewMore });
 
 function peekEl() {
   let el = document.getElementById('peek');
@@ -267,7 +265,7 @@ function setPeek(name) {
   const el = peekEl();
   if (el.dataset.tab === name) return;
   el.dataset.tab = name || '';
-  el.firstChild.innerHTML = name ? themed(TAB_VIEWS()[name]()) : '';
+  el.firstChild.innerHTML = name ? themed(TAB_VIEWS[name]()) : '';
   el.hidden = !name;
 }
 

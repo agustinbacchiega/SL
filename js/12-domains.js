@@ -65,7 +65,7 @@ const DOMAIN_TYPES = {
     mech: 'Movilidad y respiración guiadas. Se puede hacer con mucha fatiga.', reward: 'Fatiga −40, HP completo y maestría de recuperación.',
     build: () => ({ boss: null, steps: pickDistinct(ROUTINES.monarca.ex, 4).map(([n, v]) => ({ name: n, n: v, unit: 'sec', done: false })) }) },
   archive: { ico: '📚', name: ['Archivo Prohibido', 'Biblioteca Prohibida de Lisa'], stat: 'int', cost: 1, req: { stat: ['int', 15] }, xpMul: 0.9, mental: true,
-    mech: 'Un bloque de estudio de 40 min, un resumen en el diario y una autoevaluación.', reward: 'XP, 40 créditos y los minutos cuentan como estudio.',
+    mech: 'Un bloque de estudio de 40 min, un resumen en el diario y una autoevaluación.', reward: 'XP, 150 de oro y los minutos cuentan como estudio.',
     build: () => ({ boss: null, steps: [
       { name: 'Bloque de estudio sin distracciones', n: 2400, unit: 'sec', done: false, study: 40 },
       { name: 'Escribí en el diario un resumen de lo que estudiaste', n: 1, unit: 'task', done: false },
@@ -191,7 +191,7 @@ function enterDomain(t) {
   S.daily.dungeon = d;
   S.dom.pick = null;
   const intro = d.type === 'gate' ? { normal: '', red: '⚠ ¡Es una <b>Puerta Roja</b>! No hay salida hasta derrotar al jefe.\n\n', double: '⚠⚠ Algo no está bien... Esta es una <b>Mazmorra Doble</b>.\n\n' }[d.variant] : '';
-  notify('Mazmorra Instantánea', `${intro}Has entrado a: <b>${d.name}</b>${d.mod ? `\n\nCondición especial: <b>${DOMAIN_MODS[d.mod].name}</b>\n${DOMAIN_MODS[d.mod].desc}` : ''}\n\n${DOMAIN_TYPES[t].mech}\n\nLlaves −${cost} · Está en la pestaña Misiones.`, { danger: d.variant !== 'normal' });
+  notify('Mazmorra Instantánea', `${intro}Has entrado a: <b>${d.name}</b>${d.mod ? `\n\nCondición especial: <b>${DOMAIN_MODS[d.mod].name}</b>\n${DOMAIN_MODS[d.mod].desc}` : ''}\n\n${DOMAIN_TYPES[t].mech}\n\nLlaves −${cost} · Está en Quests → Special.`, { danger: d.variant !== 'normal' });
   save(); render();
 }
 
@@ -266,7 +266,7 @@ function clearDungeon(retreat = false) {
   if (t === 'gauntlet') { addItem('box'); loot.push('Caja Aleatoria ×1'); }
   if (d.boss && t === 'gate' && Math.random() < 0.25) loot.push('🗝️ Botín del jefe: ' + dropKey());
   if (T.recovery) { decayFatigue(); S.fatigue = Math.max(0, S.fatigue - 40); S.hp = maxHP(); loot.push('Fatiga −40 · HP restaurado'); }
-  if (t === 'archive') { addCredits(40); loot.push('Créditos +40 · 40 min de estudio registrados'); }
+  if (t === 'archive') { loot.push(`Oro +${studyGold(40)} · 40 min de estudio registrados`); }
   if (t === 'tower' && !retreat) { addItem('tonic'); loot.push('⚗️ Elixir de Maestría'); }
   if ((t === 'siege' && Math.random() < 0.2) || (t === 'labyrinth' && Math.random() < 0.3)) { addItem('tonic'); loot.push('⚗️ Elixir de Maestría'); }
   if (T.endless && doneSteps >= 5) { const n = Math.floor(doneSteps / 5); addItem('box', n); loot.push(`Caja Aleatoria ×${n}`); }
@@ -353,10 +353,7 @@ function viewPortal() {
 }
 
 function goPortal() {
-  tab = 'quests';
-  S.folds = S.folds || {}; S.folds.portal = true;
-  render();
-  setTimeout(() => { const el = document.getElementById('portal'); if (el) el.scrollIntoView({ block: 'start' }); }, 30);
+  goTo('quests|portal|special');
 }
 
 document.addEventListener('click', (ev) => {
