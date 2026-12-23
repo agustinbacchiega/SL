@@ -371,7 +371,25 @@ module.exports = async function app(check, stack, only) {
     await p.context().close();
   };
 
-  const names = Object.keys(T).filter((k) => !only.length || only.includes(k));
+  // Only with NO_MAIL=1: the auth server confirms accounts by itself.
+  T.nomail = async () => {
+    const p = await open(); const before = await p.solo();
+    await p.on_('mode', 'online'); await p.on_('auth', 'signup');
+    check('avisa que la contraseña no se puede recuperar', await p.see(/no se puede recuperar/));
+    await p.fill('#onEmail', 'directo@example.com'); await p.fill('#onPass', PASS); await p.submit('signup');
+    await p.waitForSelector('#onUser'); check('crear cuenta entra al instante, sin correo', true);
+    await p.fill('#onUser', 'directo'); await p.submit('profile'); await p.on_('link', 'first'); await p.waitForSelector('#otabs:not([hidden])');
+    check('y vincula el Hunter sin tocar SOLO', JSON.stringify(await p.solo()) === JSON.stringify(before));
+    await p.go('me'); await p.click('[data-fold=onacc] > summary'); await p.on_('signout'); await p.waitForSelector('[data-arg=signin]');
+    await p.on_('auth', 'signup'); await p.fill('#onEmail', 'directo@example.com'); await p.fill('#onPass', 'otra-clave-99'); await p.submit('signup');
+    check('un correo ya usado no crea otra cuenta', await p.see(/ya tiene una cuenta/));
+    await p.on_('auth', 'signin'); check('no ofrece recuperar por correo', !/Olvidé/.test(await p.text()));
+    await p.fill('#onEmail', 'directo@example.com'); await p.fill('#onPass', PASS); await p.submit('signin'); await p.waitForSelector('#otabs:not([hidden])');
+    check('vuelve a entrar con su contraseña', true);
+    clean(p, 'sin correos'); await p.context().close();
+  };
+
+  const names = Object.keys(T).filter((k) => (process.env.NO_MAIL ? k === 'nomail' : k !== 'nomail') && (!only.length || only.includes(k)));
   // `offline` and `rankings` cut the shared server, so they run alone at the end.
   const alone = names.filter((k) => k === 'offline' || k === 'rankings'), todo = names.filter((k) => !alone.includes(k));
   const one = async (k) => { const t0 = Date.now(); try { await T[k](); } catch (e) { const seen = []; for (const p of pages) if (!p.isClosed() && p.section === k) seen.push((await p.textContent('#app').catch(() => '')).replace(/\s+/g, ' ').slice(0, 500), p.errors.join()); check(`${k} terminó`, false, e.stack.slice(0, 700) + '\n   en pantalla: ' + seen.join('\n   ')); } if (process.env.TIMES) console.log(k, Date.now() - t0); };

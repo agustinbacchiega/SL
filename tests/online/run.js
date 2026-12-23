@@ -2,6 +2,7 @@
 //   node tests/online/run.js            everything
 //   node tests/online/run.js db         database only
 //   node tests/online/run.js app        the app in a browser
+//   NO_MAIL=1 node tests/online/run.js app nomail   accounts without email verification
 //   node tests/online/run.js serve      leave it all running to try the app by hand
 const http = require('http'), fs = require('fs'), path = require('path');
 const PORT = 8770, ROOT = path.join(__dirname, '../..');
@@ -14,7 +15,7 @@ const server = http.createServer((req, res) => {
   const p = decodeURIComponent(new URL(req.url, 'http://x').pathname), file = path.join(ROOT, p === '/' ? 'index.html' : p);
   if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
   let body = fs.readFileSync(file);
-  if (p.endsWith('online-config.js')) body = `const ONLINE_CONFIG = { url: '${stack.GATEWAY}', key: '${stack.ANON}' };`;
+  if (p.endsWith('online-config.js')) body = `const ONLINE_CONFIG = { url: '${stack.GATEWAY}', key: '${stack.ANON}', mail: ${!process.env.NO_MAIL} };`;
   res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
   res.end(body);
 });

@@ -29,9 +29,11 @@ Son para un proyecto nuevo: crean todo y no borran nada. Con la CLI es equivalen
 - **Site URL**: `https://agustinbacchiega.github.io/SL/`
 - **Redirect URLs**: `https://agustinbacchiega.github.io/SL/**`
 
-*Authentication → Sign In / Providers → Email*: activado, con *Confirm email* activado y mínimo de 8 caracteres.
+*Authentication → Sign In / Providers → Email*: activado, con *Confirm email* según el paso 4 y mínimo de 8 caracteres.
 
 ### 4. Correos
+
+**Modo actual: sin verificación** (`mail: false` en `online-config.js`). *Confirm email* va apagado en *Authentication → Sign In / Providers → Email*. Cualquiera crea su cuenta al instante, pero una contraseña olvidada no se puede recuperar y la app lo avisa. Para pasar a correos verificados: configurar lo que sigue, encender *Confirm email* y cambiar a `mail: true`.
 
 El correo incluido en Supabase es para pruebas: solo entrega a miembros del equipo del proyecto y con un límite muy bajo por hora. Para jugadores reales, configurá un **SMTP propio** en la sección de correos de *Authentication*. Hasta entonces nadie de afuera puede verificar su cuenta ni recuperar la contraseña.
 

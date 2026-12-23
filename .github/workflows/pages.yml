@@ -41,7 +41,9 @@ jobs:
       - run: npm install --no-save playwright@1.63.0
       - run: npx playwright install --with-deps chromium
       - name: Database, security and app tests
-        run: node tests/online/run.js
+        run: |
+          node tests/online/run.js
+          NO_MAIL=1 node tests/online/run.js app
 
   deploy:
     needs: [test, online]

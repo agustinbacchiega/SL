@@ -5,6 +5,7 @@
 let onAuth = { screen: 'landing', email: '' }; // landing | signup | signin | forgot | code | newpass
 let onLinkSession = false; // arrived from an email link: shown before anything else
 
+const onHasMail = () => ONLINE_CONFIG.mail !== false;
 const onRedirect = () => location.origin + location.pathname;
 
 function onAuthForm(id, title, fields, submit, foot = '') {
@@ -18,8 +19,8 @@ const onGo = (screen, label) => `<button class="btn block small" type="button" d
 function viewOnlineAuth() {
   const s = onAuth.screen;
   if (s === 'signup') return onAuthForm('signup', 'Crear cuenta', onEmailField() + onPassField('Contraseña (mínimo 8 caracteres)', 'new-password'), 'Crear cuenta',
-    `<p class="muted" style="font-size:13px">Tu correo es privado: ningún otro Hunter lo ve.</p>${onGo('signin', 'Ya tengo cuenta')}`);
-  if (s === 'signin') return onAuthForm('signin', 'Iniciar sesión', onEmailField() + onPassField('Contraseña', 'current-password'), 'Entrar', onGo('forgot', 'Olvidé mi contraseña') + onGo('signup', 'Crear cuenta'));
+    `<p class="muted" style="font-size:13px">Tu correo es privado: ningún otro Hunter lo ve.</p>${onHasMail() ? '' : '<p class="gold" style="font-size:14px">Guardá bien tu contraseña: por ahora no se puede recuperar.</p>'}${onGo('signin', 'Ya tengo cuenta')}`);
+  if (s === 'signin') return onAuthForm('signin', 'Iniciar sesión', onEmailField() + onPassField('Contraseña', 'current-password'), 'Entrar', (onHasMail() ? onGo('forgot', 'Olvidé mi contraseña') : '') + onGo('signup', 'Crear cuenta'));
   if (s === 'forgot') return onAuthForm('forgot', 'Recuperar acceso', onEmailField(), 'Enviar correo', onGo('signin', 'Volver'));
   if (s === 'code') {
     const rec = onAuth.purpose === 'recovery';
