@@ -13,6 +13,10 @@ App web instalable (PWA) que convierte tu entrenamiento diario en el Sistema de 
 | **Titles** | Título activo, obtenidos, requisitos, logros e historial |
 | **System** | Mensaje del día, evento, registro de avisos, análisis, historia y ajustes |
 
+## ONLINE (opcional)
+
+Capa compartida sobre la partida SOLO: rankings, Gremios, misiones y perfil público, con cuenta de Supabase. Sin configurar no aparece, y SOLO funciona igual sin cuenta ni Internet. Arquitectura, seguridad y puesta en marcha: [docs/ONLINE.md](docs/ONLINE.md).
+
 ## Fiel al canon
 
 - **Despertar**: "Has adquirido las cualificaciones para ser un Jugador. ¿Aceptarás?" (si rechazás, tu corazón se detiene en 0.02 s).

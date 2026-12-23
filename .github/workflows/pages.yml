@@ -30,8 +30,21 @@ jobs:
           sleep 1
           node tests/e2e.js
 
+  # The ONLINE layer against a real Supabase (Postgres, Auth, PostgREST) in Docker. No secrets.
+  online:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - name: Database, security and app tests
+        run: node tests/online/run.js
+
   deploy:
-    needs: test
+    needs: [test, online]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
