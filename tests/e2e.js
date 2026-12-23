@@ -516,6 +516,18 @@ const yesterday = () => { const y = new Date(); y.setDate(y.getDate() - 1); retu
     });
     await p.okAll();
     check('todos los accesos directos llegan a su ventana', bad.length === 0, bad.join(' '));
+    await p.setViewportSize({ width: 430, height: 932 });
+    const bar = await p.evaluate(() => {
+      const out = [];
+      for (const t of Object.keys(TAB_VIEWS)) for (const q of t === 'quests' ? Object.keys(QUEST_TABS) : ['']) {
+        tab = t; if (q) questTab = q; S.folds = {}; render();
+        if (t === 'inventory') document.querySelector('#app').innerHTML = ''; // the shortest page possible
+        const gap = innerHeight - document.querySelector('#tabs').getBoundingClientRect().bottom;
+        if (Math.abs(gap) > 0.5 || document.documentElement.scrollHeight <= innerHeight) out.push(`${t} ${q} ${gap} ${document.documentElement.scrollHeight}`);
+      }
+      return out;
+    });
+    check('barra inferior al borde y páginas cortas más altas que la pantalla', bar.length === 0, bar.join(' | '));
     for (const w of [320, 375, 390, 430]) {
       await p.setViewportSize({ width: w, height: 780 });
       const wide = await p.evaluate(() => {

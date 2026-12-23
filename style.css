@@ -18,7 +18,10 @@ html, body { margin: 0; }
 /* The page itself must be the scroller: a body with its own scroll area makes iOS
    misplace position:fixed elements like the tab bar. */
 html { height: 100%; overflow-x: hidden; }
-body { min-height: 100%; }
+/* Installed on an iPhone, a page that doesn't fill the screen gets a viewport without the
+   status bar height, and the tab bar floats above the bottom edge. So every page,
+   however short, is made slightly taller than the screen. */
+body { min-height: calc(100% + env(safe-area-inset-top) + 1px); }
 html { background-color: #050a14; touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 body, button, input, select, textarea { touch-action: manipulation; }
 body {
