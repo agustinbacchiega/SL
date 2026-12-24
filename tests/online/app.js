@@ -330,6 +330,8 @@ module.exports = async function app(check, stack, only) {
       update public.profiles set display_name = 'WWWWWWWWWWWWWWWWWWWWWWWW' where username = 'wwwwwwwwwwwwwwwwwwww'; select t.points('wwwwwwwwwwwwwwwwwwww', 99998);
       insert into public.guild_members (user_id, guild_id, role) values (t.id('pantalla'), '00000000-0000-0000-0000-0000000000aa', 'leader'), (t.id('wwwwwwwwwwwwwwwwwwww'), '00000000-0000-0000-0000-0000000000aa', 'officer');`);
     const bad = [];
+    // The widest font a phone may fall back to, so the result doesn't depend on the machine.
+    await p.addStyleTag({ content: '* { font-family: "DejaVu Sans", Verdana, sans-serif !important; }' });
     for (const w of [320, 375, 390, 430]) {
       await p.setViewportSize({ width: w, height: 780 });
       for (const t of ['rankings', 'guilds', 'missions', 'me', 'other']) {
@@ -338,7 +340,7 @@ module.exports = async function app(check, stack, only) {
         await p.waitForFunction(() => !Object.values(onMem).some((e) => e.loading)); await p.waitForTimeout(60);
         const r = await p.evaluate((width) => {
           document.querySelectorAll('#app details').forEach((d) => { d.open = true; });
-          const out = [...document.querySelectorAll('#app *')].filter((e) => e.getBoundingClientRect().right > width + 1).slice(0, 2).map((e) => `se sale ${e.className || e.tagName}`);
+          const out = [...document.querySelectorAll('#app *')].filter((e) => e.getBoundingClientRect().right > width + 1).slice(0, 2).map((e) => `se sale ${e.className || e.tagName} "${e.textContent.trim().slice(0, 20)}"`);
           document.querySelectorAll('#otabs button, .seg button, #app .btn').forEach((b) => { const g = document.createRange(); g.selectNodeContents(b); if (g.getBoundingClientRect().width > b.getBoundingClientRect().width + 0.5 || (b.matches('form .btn') && g.getBoundingClientRect().height > 30)) out.push(b.textContent); });
           if (Math.abs(innerHeight - document.querySelector('#otabs').getBoundingClientRect().bottom) > 0.5) out.push('barra');
           return out;
