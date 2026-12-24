@@ -73,7 +73,7 @@ Las repeticiones y series se ajustan a tu nivel, la cantidad de ejercicios a tu 
 - **Reevaluación de rango** mensual según las pruebas de fuerza, independiente del nivel.
 - **Semana de descarga** automática cada 6 semanas: objetivos y rutinas −30% (se puede desactivar).
 - **Régimen del Gran Maestro** (tema Favonius): tras 2 semanas de constancia y superar una prueba de un día, la diaria pasa a ×1,5 y las rutinas suman una serie, a cambio de +50% de XP, protogemas ×2, semana perfecta con premio y un mandoble exclusivo. Dos ausencias en una semana lo quitan.
-- **Modo pausa**: hasta 7 días por mes sin castigos y con la racha congelada (enfermedad, lesión o viaje).
+- **Modo pausa**: hasta 7 días por mes sin castigos y con la racha congelada (enfermedad, lesión o viaje). Si faltaste y la activás recién al día siguiente, también cubre esa falta: anula el castigo y devuelve la racha, a cambio de un día más.
 - **Petición semanal** (tema Favonius): cada semana un personaje de Mondstadt pide algo distinto (social, creativo, hábitos, aventura), con amistad por personaje.
 - **Encargos diarios** (tema Favonius): 4 tareas chicas por día del Gremio de Aventureros.
 - **Constelación** C1–C6: estrellas propias que se encienden con metas (diarias, nivel, jefes, racha, rutinas) y dan efectos; la C6 activa la Resonancia Estelar.

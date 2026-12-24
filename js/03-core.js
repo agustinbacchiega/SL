@@ -233,13 +233,17 @@ function rollover() {
     dayLog(S.daily.date).shielded = true;
     S.daily = freshDaily(t);
   } else if (missed && S.awakened && S.daily.date) {
+    // Kept for the day, so a pause started late can give it back (see startPause).
+    S.lastMiss = { on: t, day: S.daily.date, streak: S.streak, half: S.tree.halfMonth, gm: { unlocked: S.gm.unlocked, active: S.gm.active, misses: [...(S.gm.misses || [])] } };
     S.streak = halfStreak(S.streak);
+    S.lastMiss.left = S.streak;
     gmMissed();
     dayLog(t).penalty = true;
     const hours = penaltyHours();
     S.penalty = { date: t, until: Date.now() + hours * 3.6e6, taskDone: false };
     const loss = Math.round(maxHP() * (titleIs('overcame') ? 0.25 : 0.5) * Math.max(0.3, 1 - fx('penaltyHP') - willGuard()) * (heatOn('doublepen') ? 1.5 : 1));
-    S.hp = Math.max(1, S.hp - loss);
+    S.lastMiss.hp = S.hp - Math.max(1, S.hp - loss);
+    S.hp -= S.lastMiss.hp;
     S.daily = freshDaily(t);
     notify('ADVERTENCIA', `No has completado la misión diaria.\n\nSerás transportado a la <b>Zona de Castigo</b>.\n\n[Misión de Castigo: Sobrevivir]\nDuración: ${hours} h\nApps prohibidas: ${esc(S.block.apps || 'ninguna')}\nHP -${loss}`,
       { danger: true, ok: S.block.mode === 'none' ? 'Entendido' : 'Entrar y activar bloqueo', onOk: () => activateBlock() });

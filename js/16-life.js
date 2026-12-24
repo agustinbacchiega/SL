@@ -151,7 +151,7 @@ function chronicle(year = new Date().getFullYear()) {
   for (const d of days) {
     const L = S.log[d];
     if (hasActivity(L)) c.days++;
-    if (L.daily) { c.daily++; run++; c.best = Math.max(c.best, run); } else if (L.missed || L.penalty) run = 0;
+    if (L.daily) { c.daily++; run++; c.best = Math.max(c.best, run); } else if ((L.missed || L.penalty) && !L.paused && !L.shielded) run = 0;
     c.routines += (L.routines || []).length;
     c.km += L.progress ? +L.progress.run || 0 : 0;
     c.study += L.study || 0;

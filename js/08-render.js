@@ -475,6 +475,7 @@ function viewPenalty() {
       <div class="goal ${S.penalty.taskDone ? 'done' : ''}"><span class="name">${esc(S.penaltyTask)}</span>
         ${S.penalty.taskDone ? '<span class="check">✔</span>' : '<button class="btn small danger" id="ptaskDone">Hecho</button>'}</div>
       <p class="muted center" style="font-size:14px">Para sobrevivir: cumplí el tiempo sin usar esas apps y hacé el ejercicio de castigo.</p>
+      ${lateMiss() && pauseLeft() > 0 ? '<button class="btn block" data-go="system|pause">Estaba enfermo o de viaje: activar pausa</button>' : ''}
       ${!S.penalty.until ? '<button class="btn block danger" id="survive">He sobrevivido</button>' : ''}
       ${fxOn('penaltyRoutine') && !S.penalty.taskDone && routinesTodayCount() > 0 ? '<button class="btn block" id="ptaskRoutine">Usar la rutina de hoy como ejercicio de castigo</button>' : ''}
       ${hasSkill('Sigilo') ? `<button class="btn block" id="stealth" ${S.mp < 100 || (S.stealthUsed && Date.now() - S.stealthUsed < 7 * 864e5) ? 'disabled' : ''}>Usar [Sigilo] (100 MP, 1/semana)</button>` : ''}

@@ -72,7 +72,7 @@ function insights() {
   }
 
   // Weekday pattern in missed days.
-  const missedDays = pastDays(56).filter((d) => LG(d).missed || (LG(d).penalty && !LG(d).daily));
+  const missedDays = pastDays(56).filter((d) => !LG(d).paused && (LG(d).missed || (LG(d).penalty && !LG(d).daily)));
   if (missedDays.length >= 3) {
     const byDow = {};
     missedDays.forEach((d) => { const w = new Date(d + 'T12:00').getDay(); byDow[w] = (byDow[w] || 0) + 1; });
@@ -81,7 +81,7 @@ function insights() {
   }
 
   // Which exercise fails on incomplete days.
-  const inc = pastDays(28).map(LG).filter((L) => !L.daily && L.progress && L.targets && (L.missed || L.penalty));
+  const inc = pastDays(28).map(LG).filter((L) => !L.daily && !L.paused && L.progress && L.targets && (L.missed || L.penalty));
   if (inc.length >= 2) {
     const ratio = {};
     for (const k of Object.keys(EXERCISES)) ratio[k] = inc.reduce((a, L) => a + Math.min(1, (L.progress[k] || 0) / (L.targets[k] || 1)), 0) / inc.length;

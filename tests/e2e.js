@@ -94,6 +94,28 @@ const yesterday = () => { const y = new Date(); y.setDate(y.getDate() - 1); retu
     await p.okAll();
     const ps = await p.evaluate(() => ({ pen: !!S.penalty, streak: S.streak }));
     check('modo pausa evita castigo y congela la racha', !ps.pen && ps.streak === 4, JSON.stringify(ps));
+    // Missed yesterday, pause started today
+    const late = async (used) => {
+      await p.evaluate((n) => { S.pause = null; S.penalty = null; S.cons = 0; S.consShield = weekStart(); S.streak = 20; S.hp = maxHP(); S.lastMiss = null;
+        S.pauseDays = Array.from({ length: n }, (_, i) => today().slice(0, 8) + 'x' + i);
+        const y = new Date(); y.setDate(y.getDate() - 1); S.daily = freshDaily(today(y)); delete dayLog(today(y)).daily; rollover(); render(); }, used);
+      await p.okAll();
+    };
+    await late(0);
+    check('faltar sin pausa corta la racha', await p.evaluate(() => S.penalty && S.streak < 20 && S.hp < maxHP()));
+    await p.evaluate(() => { S.folds.pause = false; }); await p.click('[data-tab=quests]'); await p.click('[data-go="system|pause"]'); await p.waitForSelector('#pauseStart', { state: 'visible' }); await p.selectOption('#pauseDays', '1');
+    if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/pausa.png' });
+    check('el castigo lleva a la pausa y avisa que recupera la racha', /recuperás tu racha de 20 días/.test(await p.textContent('[data-fold=pause]')));
+    await p.evaluate(() => { for (const k in S.targets) S.daily.progress[k] = tgt(k); claimDaily(); render(); }); await p.okAll();
+    await p.click('#pauseStart'); await p.okAll();
+    const lt = await p.evaluate(() => { const y = new Date(); y.setDate(y.getDate() - 1); return { pen: S.penalty, streak: S.streak, hp: S.hp === maxHP(), used: S.pauseDays.length, y: dayStatus(today(y)), log: !!dayLog().penalty, again: !!lateMiss() }; });
+    check('pausar al día siguiente devuelve la racha y anula el castigo', !lt.pen && lt.streak === 21 && lt.hp && lt.y === 'paused' && !lt.log && !lt.again, JSON.stringify(lt));
+    check('y usa dos días de pausa', lt.used === 2, lt.used);
+    await late(await p.evaluate(() => pausePerMonth() - 1));
+    check('sin días suficientes no se puede', await p.evaluate(() => { startPause(1, 'sick'); return !!S.penalty && S.streak < 20 && !S.pause; }));
+    await late(0);
+    check('un día después ya es tarde', await p.evaluate(() => { S.lastMiss.on = '2020-01-01'; startPause(1, 'sick'); return !!S.penalty && !S.pause; }));
+    await p.evaluate(() => { S.penalty = null; S.lastMiss = null; S.pause = null; S.pauseDays = []; S.consShield = null; S.daily = freshDaily(today()); delete dayLog().daily; });
     // Constellation C3 shield, boss daily damage cap, 3 ability points per level
     await p.evaluate(() => { S.pause = null; S.totalDaily = 30; S.level = 25; S.bossKills = 6; save(); });
     await p.okAll();

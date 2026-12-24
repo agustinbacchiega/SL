@@ -166,15 +166,36 @@ const pausedOn = (d) => !!(S.pause && d >= S.pause.from && d <= S.pause.to);
 const pauseUsed = () => (S.pauseDays || []).filter((d) => d.startsWith(today().slice(0, 7))).length;
 const PAUSE_REASONS = { sick: 'Enfermo / lesionado', travel: 'De viaje', other: 'Otro motivo' };
 
+// Fell ill yesterday and only opened the app today: the pause can also cover the day just
+// missed, for one more day of the allowance. Only on the day the miss was noticed.
+const lateMiss = () => (S.lastMiss && S.lastMiss.on === today() && !heatOn('noshield') ? S.lastMiss : null);
+const pauseLeft = () => pausePerMonth() - pauseUsed() - (lateMiss() ? 1 : 0);
+
+function undoMiss() {
+  const m = lateMiss();
+  if (!m) return;
+  S.streak = m.streak + Math.max(0, S.streak - m.left); // plus today's mission, if already done
+  S.bestStreak = Math.max(S.bestStreak, S.streak);
+  S.hp = Math.min(maxHP(), S.hp + m.hp);
+  S.tree.halfMonth = m.half;
+  Object.assign(S.gm, m.gm);
+  S.penalty = null;
+  delete dayLog().penalty;
+  dayLog(m.day).paused = true;
+  pushUnique(S.pauseDays, m.day);
+  S.lastMiss = null;
+}
+
 function startPause(days, reason) {
-  const left = pausePerMonth() - pauseUsed();
-  days = Math.min(days, left);
-  if (days < 1 || S.penalty || heatOn('noshield')) return;
+  const late = lateMiss();
+  days = Math.min(days, pauseLeft());
+  if (days < 1 || (S.penalty && !late) || heatOn('noshield')) return;
   const from = today(), end = new Date(); end.setDate(end.getDate() + days - 1);
   S.pause = { from, to: today(end), reason };
   S.pauseDays = S.pauseDays || [];
+  undoMiss();
   for (let i = 0; i < days; i++) { const d = new Date(); d.setDate(d.getDate() + i); pushUnique(S.pauseDays, today(d)); }
-  notify('Notificación', `Modo pausa activado.\n\n${pauseCover(S.pause.from, S.pause.to)}\n\nNo habrá castigos y tu racha queda congelada.\n\nRecuperate bien.`);
+  notify('Notificación', `Modo pausa activado.\n\n${pauseCover(S.pause.from, S.pause.to)}\n\n${late ? `También cubre la falta del ${shortDate(late.day)}: sin castigo, y tu racha vuelve a ${S.streak} día${S.streak === 1 ? '' : 's'}.` : 'No habrá castigos y tu racha queda congelada.'}\n\nRecuperate bien.`);
   save(); render();
 }
 
@@ -199,17 +220,18 @@ let pauseSel = 1;
 
 function viewPause() {
   const on = S.pause && pausedOn(today());
-  const left = pausePerMonth() - pauseUsed();
+  const late = lateMiss(), left = pauseLeft(), blocked = S.penalty && !late;
   return `<div class="win"><div class="win-title">Modo Pausa</div>
     ${on ? `<p class="center" style="margin-top:0">${pauseCover(S.pause.from, S.pause.to)}<br><span class="muted">${PAUSE_REASONS[S.pause.reason]}</span></p>
       <p class="center muted" style="font-size:13px;margin:0 0 6px">La misión diaria del ${shortDate(dayAfter(S.pause.to))} vuelve a contar.</p>
       <button class="btn block" id="pauseEnd">Terminar pausa</button>`
-    : `<p class="muted" style="margin-top:0;font-size:14px">Si estás enfermo, lesionado o de viaje: sin castigos y con la racha congelada. Te quedan <b>${left}</b> de ${pausePerMonth()} días este mes.</p>
+    : `<p class="muted" style="margin-top:0;font-size:14px">Si estás enfermo, lesionado o de viaje: sin castigos y con la racha congelada. Te quedan <b>${pausePerMonth() - pauseUsed()}</b> de ${pausePerMonth()} días este mes.</p>
+      ${late && left > 0 ? `<p style="font-size:15px;color:var(--accent)">Si activás la pausa hoy, también cubre la falta del ${shortDate(late.day)}: se anula el castigo y recuperás tu racha de ${late.streak} día${late.streak === 1 ? '' : 's'}. Usa un día más de pausa.</p>` : ''}
       <div class="grid2"><select id="pauseDays">${Array.from({ length: Math.max(1, left) }, (_, i) => `<option value="${i + 1}" ${pauseSel === i + 1 ? 'selected' : ''}>${i + 1} día${i ? 's' : ''}</option>`).join('')}</select>
         <select id="pauseReason">${Object.entries(PAUSE_REASONS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
       <p class="center" style="font-size:14px;margin:8px 0 0">${pauseCover(today(), pauseEndFor(Math.min(pauseSel, Math.max(1, left))))}</p>
       ${new Date().getHours() >= 20 ? '<p class="center muted" style="font-size:13px;margin:2px 0 0">Ojo: hoy ya casi termina. Si es por mañana, elegí 2 días.</p>' : ''}
-      <button class="btn block" id="pauseStart" ${left < 1 || S.penalty ? 'disabled' : ''}>${S.penalty ? 'No disponible durante un castigo' : 'Activar pausa'}</button>`}
+      <button class="btn block" id="pauseStart" ${left < 1 || blocked ? 'disabled' : ''}>${blocked ? 'No disponible durante un castigo' : 'Activar pausa'}</button>`}
   </div>`;
 }
 
